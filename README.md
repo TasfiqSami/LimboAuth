@@ -23,6 +23,10 @@ Test server: [``ely.su``](https://hotmc.ru/minecraft-server-203216)
 - Note: vanilla dialog text fields are not masked, the password is visible while typing.
 - Upgrading: delete or regenerate `config.yml` to get the new default messages.
 
+## Runtime dependency
+
+LimboAuth requires the full **LimboAPI Velocity plugin** (plugin ID `limboapi`). Place its plugin JAR in the proxy's `plugins/` directory and use a build compatible with your Velocity version. The API-only library JAR is not a substitute for the plugin JAR.
+
 ## See also
 
 - [LimboFilter](https://github.com/Elytrium/LimboFilter) - Most powerful bot filtering solution for Minecraft proxies. Built with [LimboAPI](https://github.com/Elytrium/LimboAPI).

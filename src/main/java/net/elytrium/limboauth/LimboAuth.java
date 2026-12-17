@@ -164,7 +164,8 @@ public class LimboAuth {
   private final Path dataDirectory;
   private final File dataDirectoryFile;
   private final File configFile;
-  private final LimboFactory factory;
+  @MonotonicNonNull
+  private LimboFactory factory;
   private final FloodgateApiHolder floodgateApi;
   private final Map<String, AuthSessionHandler> authenticatingPlayers;
 
@@ -201,7 +202,6 @@ public class LimboAuth {
     this.configFile = new File(this.dataDirectoryFile, "config.yml");
 
     this.authenticatingPlayers = new ConcurrentHashMap<>();
-    this.factory = (LimboFactory) this.server.getPluginManager().getPlugin("limboapi").flatMap(PluginContainer::getInstance).orElseThrow();
 
     if (this.server.getPluginManager().getPlugin("floodgate").isPresent()) {
       this.floodgateApi = new FloodgateApiHolder();
@@ -212,6 +212,20 @@ public class LimboAuth {
 
   @Subscribe
   public void onProxyInitialization(ProxyInitializeEvent event) {
+    // Resolve plugin instances after Velocity has finished constructing all plugins.
+    Object limboApiInstance = this.server.getPluginManager()
+        .getPlugin("limboapi")
+        .flatMap(PluginContainer::getInstance)
+        .orElseThrow(() -> new IllegalStateException(
+            "LimboAPI is not available. Install the full LimboAPI Velocity plugin and make sure it loads successfully before using LimboAuth."));
+
+    if (!(limboApiInstance instanceof LimboFactory limboFactory)) {
+      throw new IllegalStateException(
+          "The loaded plugin with ID 'limboapi' does not expose the LimboFactory API. "
+              + "Install a LimboAPI build compatible with this LimboAuth version and Velocity.");
+    }
+    this.factory = limboFactory;
+
     System.setProperty("com.j256.simplelogging.level", "ERROR");
 
     try {
