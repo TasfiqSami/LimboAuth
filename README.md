@@ -22,6 +22,7 @@ Test server: [``ely.su``](https://hotmc.ru/minecraft-server-203216)
 - Fixes: UTF-8 aware password length (BCrypt limit), whitespace-tolerant command parsing, HTTP timeouts for the premium check, post-login task cleanup, update checker points at this fork.
 - Note: vanilla dialog text fields are not masked, the password is visible while typing.
 - Upgrading: delete or regenerate `config.yml` to get the new default messages.
+- **1.2.2:** validates cached database driver JARs and atomically redownloads incomplete or corrupt files before loading them.
 
 ## Runtime dependency
 

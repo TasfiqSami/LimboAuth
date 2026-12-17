@@ -22,46 +22,56 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.net.URLConnection;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.jar.JarFile;
 
 public enum BaseLibrary {
   H2_V1(
       "com.h2database",
       "h2",
-      "1.4.200"
+      "1.4.200",
+      "org.h2.Driver"
   ),
   H2_V2(
       "com.h2database",
       "h2",
-      "2.1.214"
+      "2.1.214",
+      "org.h2.Driver"
   ),
   MYSQL(
       "com.mysql",
       "mysql-connector-j",
-      "8.0.33"
+      "8.0.33",
+      "com.mysql.cj.jdbc.NonRegisteringDriver"
   ),
   MARIADB(
       "org.mariadb.jdbc",
       "mariadb-java-client",
-      "3.1.4"
+      "3.1.4",
+      "org.mariadb.jdbc.Driver"
   ),
   POSTGRESQL(
       "org.postgresql",
       "postgresql",
-      "42.5.1"
+      "42.5.1",
+      "org.postgresql.Driver"
   ),
   SQLITE(
       "org.xerial",
       "sqlite-jdbc",
-      "3.40.0.0"
+      "3.40.0.0",
+      "org.sqlite.JDBC"
   );
 
   private final Path filenamePath;
   private final URL mavenRepoURL;
+  private final String driverClassPath;
 
-  BaseLibrary(String groupId, String artifactId, String version) {
+  BaseLibrary(String groupId, String artifactId, String version, String driverClassName) {
     String mavenPath = String.format("%s/%s/%s/%s-%s.jar",
         groupId.replace(".", "/"),
         artifactId,
@@ -71,9 +81,10 @@ public enum BaseLibrary {
     );
 
     this.filenamePath = Path.of("libraries/" + mavenPath);
+    this.driverClassPath = driverClassName.replace('.', '/') + ".class";
 
     try {
-      this.mavenRepoURL = new URL("https://repo1.maven.org/maven2/" + mavenPath);
+      this.mavenRepoURL = new URL("https://repo.maven.apache.org/maven2/" + mavenPath);
     } catch (MalformedURLException e) {
       throw new IllegalArgumentException(e);
     }
@@ -81,17 +92,59 @@ public enum BaseLibrary {
 
   @SuppressFBWarnings("NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE")
   public URL getClassLoaderURL() throws MalformedURLException {
-    if (!Files.exists(this.filenamePath)) {
-      try {
-        try (InputStream in = this.mavenRepoURL.openStream()) {
-          Files.createDirectories(this.filenamePath.getParent());
-          Files.copy(in, Files.createFile(this.filenamePath), StandardCopyOption.REPLACE_EXISTING);
+    Path temporaryPath = this.filenamePath.resolveSibling(this.filenamePath.getFileName() + ".download");
+
+    try {
+      Files.createDirectories(this.filenamePath.getParent());
+
+      // A previous interrupted download can leave an empty or incomplete JAR behind.
+      // Validate the actual JDBC driver class instead of trusting file existence.
+      if (!this.containsDriverClass(this.filenamePath)) {
+        Files.deleteIfExists(temporaryPath);
+
+        URLConnection connection = this.mavenRepoURL.openConnection();
+        connection.setConnectTimeout(15_000);
+        connection.setReadTimeout(30_000);
+
+        try (InputStream in = connection.getInputStream()) {
+          Files.copy(in, temporaryPath, StandardCopyOption.REPLACE_EXISTING);
         }
-      } catch (IOException e) {
-        throw new IllegalArgumentException(e);
+
+        if (!this.containsDriverClass(temporaryPath)) {
+          throw new IOException("Downloaded JDBC library does not contain "
+              + this.driverClassPath + ": " + this.mavenRepoURL);
+        }
+
+        try {
+          Files.move(temporaryPath, this.filenamePath,
+              StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException ignored) {
+          Files.move(temporaryPath, this.filenamePath, StandardCopyOption.REPLACE_EXISTING);
+        }
       }
+
+      return this.filenamePath.toAbsolutePath().normalize().toUri().toURL();
+    } catch (IOException e) {
+      try {
+        Files.deleteIfExists(temporaryPath);
+      } catch (IOException cleanupException) {
+        e.addSuppressed(cleanupException);
+      }
+
+      throw new IllegalArgumentException("Unable to prepare JDBC driver JAR "
+          + this.filenamePath + " from " + this.mavenRepoURL, e);
+    }
+  }
+
+  private boolean containsDriverClass(Path jarPath) {
+    if (!Files.isRegularFile(jarPath)) {
+      return false;
     }
 
-    return this.filenamePath.toUri().toURL();
+    try (JarFile jar = new JarFile(jarPath.toFile())) {
+      return jar.getJarEntry(this.driverClassPath) != null;
+    } catch (IOException ignored) {
+      return false;
+    }
   }
 }
