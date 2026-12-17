@@ -14,6 +14,15 @@ Auth System built in virtual server (Limbo). \
 
 Test server: [``ely.su``](https://hotmc.ru/minecraft-server-203216)
 
+## Fork changes (1.2.0)
+
+- Modernized build: Gradle 9, **Java 25**, LimboAPI 1.1.26, Velocity 4.3.2.
+- **Dialog GUI** for Minecraft 1.21.6+: register, login and 2FA are entered in a native dialog. Older clients keep the classic `/login`, `/register` and `/2fa` chat commands (which also still work for new clients). Set `use-dialogs: false` to disable the GUI.
+- Messages use **MiniMessage** with hex colors and **sprite icons** (`<sprite:blocks:item/...>`). Clients older than 1.21.9 get a small text symbol instead of the sprite.
+- Fixes: UTF-8 aware password length (BCrypt limit), whitespace-tolerant command parsing, HTTP timeouts for the premium check, post-login task cleanup, update checker points at this fork.
+- Note: vanilla dialog text fields are not masked, the password is visible while typing.
+- Upgrading: delete or regenerate `config.yml` to get the new default messages.
+
 ## See also
 
 - [LimboFilter](https://github.com/Elytrium/LimboFilter) - Most powerful bot filtering solution for Minecraft proxies. Built with [LimboAPI](https://github.com/Elytrium/LimboAPI).
