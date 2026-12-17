@@ -26,7 +26,6 @@ repositories {
         name = "papermc-repo"
         url = uri("https://repo.papermc.io/repository/maven-public/")
         content {
-            includeGroup("com.velocitypowered")
             excludeModule("com.velocitypowered", "velocity-proxy")
         }
     }
