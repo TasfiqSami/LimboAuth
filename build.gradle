@@ -23,16 +23,27 @@ repositories {
     mavenCentral()
 
     maven {
-        name = "elytrium-repo"
-        url = uri("https://maven.elytrium.net/repo/")
-    }
-    maven {
         name = "papermc-repo"
         url = uri("https://repo.papermc.io/repository/maven-public/")
+        content {
+            includeGroup("com.velocitypowered")
+            excludeModule("com.velocitypowered", "velocity-proxy")
+        }
     }
     maven {
         name = "opencollab-snapshot"
         url = uri("https://repo.opencollab.dev/maven-snapshots")
+        content {
+            includeGroup("org.geysermc.floodgate")
+        }
+    }
+    maven {
+        name = "elytrium-repo"
+        url = uri("https://maven.elytrium.net/repo/")
+        content {
+            includeGroupByRegex("net\\.elytrium.*")
+            includeModule("com.velocitypowered", "velocity-proxy")
+        }
     }
 }
 
