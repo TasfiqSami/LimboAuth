@@ -54,8 +54,8 @@ public class Settings extends YamlConfig {
       "GSON - \"[{\"text\":\"Example\",\"bold\":true,\"color\":\"red\"},{\"text\":\" \",\"bold\":true},{\"text\":\"Text\",\"bold\":true,\"color\":\"blue\"}]\". (https://minecraft.tools/en/json_text.php/)",
       "GSON_COLOR_DOWNSAMPLING - Same as GSON, but uses downsampling."
   })
-  public Serializers SERIALIZER = Serializers.LEGACY_AMPERSAND;
-  public String PREFIX = "LimboAuth &6>>&f";
+  public Serializers SERIALIZER = Serializers.MINIMESSAGE;
+  public String PREFIX = "<sprite:blocks:item/iron_door> <gradient:#8B5CF6:#22D3EE><b>LimboAuth</b></gradient> <#64748B>»</#64748B>";
 
   @Create
   public MAIN MAIN;
@@ -66,10 +66,14 @@ public class Settings extends YamlConfig {
     @Comment("Maximum time for player to authenticate in milliseconds. If the player stays on the auth limbo for longer than this time, then the player will be kicked.")
     public int AUTH_TIME = 60000;
     public boolean ENABLE_BOSSBAR = true;
+    @Comment("Show a login/register dialog (GUI) to Minecraft 1.21.6+ clients. Older clients use the chat commands, which always keep working.")
+    public boolean USE_DIALOGS = true;
+    @Comment("Delay in milliseconds before the dialog opens after the player spawns.")
+    public int DIALOG_OPEN_DELAY = 800;
     @Comment("Available colors: PINK, BLUE, RED, GREEN, YELLOW, PURPLE, WHITE")
-    public BossBar.Color BOSSBAR_COLOR = BossBar.Color.RED;
+    public BossBar.Color BOSSBAR_COLOR = BossBar.Color.PURPLE;
     @Comment("Available overlays: PROGRESS, NOTCHED_6, NOTCHED_10, NOTCHED_12, NOTCHED_20")
-    public BossBar.Overlay BOSSBAR_OVERLAY = BossBar.Overlay.NOTCHED_20;
+    public BossBar.Overlay BOSSBAR_OVERLAY = BossBar.Overlay.PROGRESS;
     public int MIN_PASSWORD_LENGTH = 4;
     @Comment("Max password length for the BCrypt hashing algorithm, which is used in this plugin, can't be higher than 71. You can set a lower value than 71.")
     public int MAX_PASSWORD_LENGTH = 71;
@@ -392,117 +396,134 @@ public class Settings extends YamlConfig {
       public String DATABASE_ERROR_KICK = "{PRFX} &cA database error has occurred!";
 
       public String NOT_PLAYER = "{PRFX} &cСonsole is not allowed to execute this command!";
-      public String NOT_REGISTERED = "{PRFX} &cYou are not registered or your account is &6PREMIUM!";
-      public String CRACKED_COMMAND = "{PRFX}{NL}&aYou can not use this command since your account is &6PREMIUM&a!";
-      public String WRONG_PASSWORD = "{PRFX} &cPassword is wrong!";
+      public String NOT_REGISTERED = "{PRFX} <sprite:blocks:item/barrier> <#FB7185>You are not registered, or your account is <#FDE68A>PREMIUM</#FDE68A>.</#FB7185>";
+      public String CRACKED_COMMAND = "{PRFX} <sprite:blocks:item/redstone> <#FB7185>You cannot use this command because your account is <#FDE68A>PREMIUM</#FDE68A>.</#FB7185>";
+      public String WRONG_PASSWORD = "{PRFX} <sprite:blocks:item/redstone> <#FB7185>That password is wrong.</#FB7185>";
 
-      public String NICKNAME_INVALID_KICK = "{PRFX}{NL}&cYour nickname contains forbidden characters. Please, change your nickname!";
-      public String RECONNECT_KICK = "{PRFX}{NL}&cReconnect to the server to verify your account!";
+      public String NICKNAME_INVALID_KICK = "{PRFX}{NL}{NL}<sprite:blocks:item/name_tag> <#FB7185>Your nickname contains forbidden characters.{NL}<#94A3B8>Please change it and join again.</#94A3B8></#FB7185>";
+      public String RECONNECT_KICK = "{PRFX}{NL}{NL}<sprite:blocks:item/ender_eye> <#7DD3FC>Reconnect to the server to verify your account.</#7DD3FC>";
 
       @Comment("6 hours by default in ip-limit-valid-time")
-      public String IP_LIMIT_KICK = "{PRFX}{NL}{NL}&cYour IP has reached max registered accounts. If this is an error, restart your router, or wait about 6 hours.";
-      public String WRONG_NICKNAME_CASE_KICK = "{PRFX}{NL}&cYou should join using username &6{0}&c, not &6{1}&c.";
+      public String IP_LIMIT_KICK = "{PRFX}{NL}{NL}<sprite:blocks:item/barrier> <#FB7185>Your IP address has reached the maximum number of registered accounts.{NL}<#94A3B8>If this is a mistake, restart your router or wait about 6 hours.</#94A3B8></#FB7185>";
+      public String WRONG_NICKNAME_CASE_KICK = "{PRFX}{NL}{NL}<sprite:blocks:item/name_tag> <#FBBF24>Join with the username <#FDE68A>{0}</#FDE68A>, not <#FDE68A>{1}</#FDE68A>.</#FBBF24>";
 
-      public String BOSSBAR = "{PRFX} You have &6{0} &fseconds left to log in.";
-      public String TIMES_UP = "{PRFX}{NL}&cAuthorization time is up.";
+      public String BOSSBAR = "<sprite:blocks:item/glowstone_dust> <#FBBF24>You have</#FBBF24> <#FDE68A>{0}</#FDE68A> <#FBBF24>seconds left to log in</#FBBF24>";
+      public String TIMES_UP = "{PRFX}{NL}{NL}<sprite:blocks:item/glowstone_dust> <#FBBF24>Authorization time is up.</#FBBF24>";
 
       @Comment(value = "Can be empty.", at = Comment.At.SAME_LINE)
-      public String LOGIN_PREMIUM = "{PRFX} You've been logged in automatically using the premium account!";
+      public String LOGIN_PREMIUM = "{PRFX} <sprite:blocks:item/diamond> <#4ADE80>Logged in automatically with your premium account.</#4ADE80>";
       @Comment(value = "Can be empty.", at = Comment.At.SAME_LINE)
-      public String LOGIN_PREMIUM_TITLE = "{PRFX} Welcome!";
+      public String LOGIN_PREMIUM_TITLE = "<sprite:blocks:item/diamond> <#22D3EE><b>Welcome</b></#22D3EE>";
       @Comment(value = "Can be empty.", at = Comment.At.SAME_LINE)
-      public String LOGIN_PREMIUM_SUBTITLE = "&aYou have been logged in as premium player!";
+      public String LOGIN_PREMIUM_SUBTITLE = "<#4ADE80>Logged in as a premium player</#4ADE80>";
       @Comment(value = "Can be empty.", at = Comment.At.SAME_LINE)
-      public String LOGIN_FLOODGATE = "{PRFX} You've been logged in automatically using the bedrock account!";
+      public String LOGIN_FLOODGATE = "{PRFX} <sprite:blocks:item/diamond> <#4ADE80>Logged in automatically with your Bedrock account.</#4ADE80>";
       @Comment(value = "Can be empty.", at = Comment.At.SAME_LINE)
-      public String LOGIN_FLOODGATE_TITLE = "{PRFX} Welcome!";
+      public String LOGIN_FLOODGATE_TITLE = "<sprite:blocks:item/diamond> <#22D3EE><b>Welcome</b></#22D3EE>";
       @Comment(value = "Can be empty.", at = Comment.At.SAME_LINE)
-      public String LOGIN_FLOODGATE_SUBTITLE = "&aYou have been logged in as bedrock player!";
+      public String LOGIN_FLOODGATE_SUBTITLE = "<#4ADE80>Logged in as a Bedrock player</#4ADE80>";
 
-      public String LOGIN = "{PRFX} &aPlease, login using &6/login <password>&a, you have &6{0} &aattempts.";
-      public String LOGIN_WRONG_PASSWORD = "{PRFX} &cYou''ve entered the wrong password, you have &6{0} &cattempts left.";
-      public String LOGIN_WRONG_PASSWORD_KICK = "{PRFX}{NL}&cYou've entered the wrong password numerous times!";
-      public String LOGIN_SUCCESSFUL = "{PRFX} &aSuccessfully logged in!";
+      public String LOGIN = "{PRFX} <sprite:blocks:item/iron_door> <#7DD3FC>Log in with <#FDE68A>/login [password]</#FDE68A><#7DD3FC>, you have </#7DD3FC><#FDE68A>{0}</#FDE68A><#7DD3FC> attempts.</#7DD3FC></#7DD3FC>";
+      public String LOGIN_WRONG_PASSWORD = "{PRFX} <sprite:blocks:item/redstone> <#FB7185>Wrong password, you have <#FDE68A>{0}</#FDE68A><#FB7185> attempts left.</#FB7185></#FB7185>";
+      public String LOGIN_WRONG_PASSWORD_KICK = "{PRFX}{NL}{NL}<sprite:blocks:item/redstone> <#FB7185>You entered the wrong password too many times.</#FB7185>";
+      public String LOGIN_SUCCESSFUL = "{PRFX} <sprite:blocks:item/emerald> <#4ADE80>Successfully logged in!</#4ADE80>";
       @Comment(value = "Can be empty.", at = Comment.At.SAME_LINE)
-      public String LOGIN_TITLE = "&fPlease, login using &6/login <password>&a.";
+      public String LOGIN_TITLE = "<sprite:blocks:item/iron_door> <#A78BFA><b>Log in</b></#A78BFA>";
       @Comment(value = "Can be empty.", at = Comment.At.SAME_LINE)
-      public String LOGIN_SUBTITLE = "&aYou have &6{0} &aattempts.";
+      public String LOGIN_SUBTITLE = "<#7DD3FC>Use </#7DD3FC><#FDE68A>/login [password]</#FDE68A><#7DD3FC> - </#7DD3FC><#FDE68A>{0}</#FDE68A><#7DD3FC> attempts</#7DD3FC>";
       @Comment(value = "Can be empty.", at = Comment.At.SAME_LINE)
-      public String LOGIN_SUCCESSFUL_TITLE = "{PRFX}";
+      public String LOGIN_SUCCESSFUL_TITLE = "<sprite:blocks:item/emerald> <#4ADE80><b>Welcome back</b></#4ADE80>";
       @Comment(value = "Can be empty.", at = Comment.At.SAME_LINE)
-      public String LOGIN_SUCCESSFUL_SUBTITLE = "&aSuccessfully logged in!";
+      public String LOGIN_SUCCESSFUL_SUBTITLE = "<#94A3B8>You are now logged in</#94A3B8>";
 
       @Comment("Or if register-need-repeat-password set to false remove the \"<repeat password>\" part.")
-      public String REGISTER = "{PRFX} Please, register using &6/register <password> <repeat password>";
-      public String REGISTER_DIFFERENT_PASSWORDS = "{PRFX} &cThe entered passwords differ from each other!";
-      public String REGISTER_PASSWORD_TOO_SHORT = "{PRFX} &cYou entered a too short password, use a different one!";
-      public String REGISTER_PASSWORD_TOO_LONG = "{PRFX} &cYou entered a too long password, use a different one!";
-      public String REGISTER_PASSWORD_UNSAFE = "{PRFX} &cYour password is unsafe, use a different one!";
-      public String REGISTER_SUCCESSFUL = "{PRFX} &aSuccessfully registered!";
+      public String REGISTER = "{PRFX} <sprite:blocks:item/writable_book> <#7DD3FC>Register with <#FDE68A>/register [password] [repeat password]</#FDE68A></#7DD3FC>";
+      public String REGISTER_DIFFERENT_PASSWORDS = "{PRFX} <sprite:blocks:item/redstone> <#FB7185>The passwords do not match.</#FB7185>";
+      public String REGISTER_PASSWORD_TOO_SHORT = "{PRFX} <sprite:blocks:item/redstone> <#FB7185>That password is too short, choose a longer one.</#FB7185>";
+      public String REGISTER_PASSWORD_TOO_LONG = "{PRFX} <sprite:blocks:item/redstone> <#FB7185>That password is too long, choose a shorter one.</#FB7185>";
+      public String REGISTER_PASSWORD_UNSAFE = "{PRFX} <sprite:blocks:item/redstone> <#FB7185>That password is unsafe, choose a different one.</#FB7185>";
+      public String REGISTER_SUCCESSFUL = "{PRFX} <sprite:blocks:item/emerald> <#4ADE80>Successfully registered!</#4ADE80>";
       @Comment(value = "Can be empty.", at = Comment.At.SAME_LINE)
-      public String REGISTER_TITLE = "{PRFX}";
+      public String REGISTER_TITLE = "<sprite:blocks:item/writable_book> <#A78BFA><b>Register</b></#A78BFA>";
       @Comment(value = "Can be empty.", at = Comment.At.SAME_LINE)
-      public String REGISTER_SUBTITLE = "&aPlease, register using &6/register <password> <repeat password>";
+      public String REGISTER_SUBTITLE = "<#7DD3FC>Use </#7DD3FC><#FDE68A>/register [password] [repeat password]</#FDE68A>";
       @Comment(value = "Can be empty.", at = Comment.At.SAME_LINE)
-      public String REGISTER_SUCCESSFUL_TITLE = "{PRFX}";
+      public String REGISTER_SUCCESSFUL_TITLE = "<sprite:blocks:item/emerald> <#4ADE80><b>Registered</b></#4ADE80>";
       @Comment(value = "Can be empty.", at = Comment.At.SAME_LINE)
-      public String REGISTER_SUCCESSFUL_SUBTITLE = "&aSuccessfully registered!";
+      public String REGISTER_SUCCESSFUL_SUBTITLE = "<#94A3B8>Your account is ready</#94A3B8>";
 
-      public String UNREGISTER_SUCCESSFUL = "{PRFX}{NL}&aSuccessfully unregistered!";
-      public String UNREGISTER_USAGE = "{PRFX} Usage: &6/unregister <current password> confirm";
+      public String UNREGISTER_SUCCESSFUL = "{PRFX}{NL}{NL}<sprite:blocks:item/emerald> <#4ADE80>Your account was unregistered.</#4ADE80>";
+      public String UNREGISTER_USAGE = "{PRFX} <sprite:blocks:item/writable_book> <#94A3B8>Usage:</#94A3B8> <#FDE68A>/unregister [current password] confirm</#FDE68A>";
 
-      public String PREMIUM_SUCCESSFUL = "{PRFX}{NL}&aSuccessfully changed account state to &6PREMIUM&a!";
-      public String ALREADY_PREMIUM = "{PRFX} &cYour account is already &6PREMIUM&c!";
-      public String NOT_PREMIUM = "{PRFX} &cYour account is not &6PREMIUM&c!";
-      public String PREMIUM_USAGE = "{PRFX} Usage: &6/premium <current password> confirm";
+      public String PREMIUM_SUCCESSFUL = "{PRFX}{NL}{NL}<sprite:blocks:item/diamond> <#4ADE80>Your account is now <#FDE68A>PREMIUM</#FDE68A><#4ADE80>.</#4ADE80></#4ADE80>";
+      public String ALREADY_PREMIUM = "{PRFX} <sprite:blocks:item/diamond> <#FB7185>Your account is already <#FDE68A>PREMIUM</#FDE68A><#FB7185>.</#FB7185></#FB7185>";
+      public String NOT_PREMIUM = "{PRFX} <sprite:blocks:item/diamond> <#FB7185>Your account is not <#FDE68A>PREMIUM</#FDE68A><#FB7185>.</#FB7185></#FB7185>";
+      public String PREMIUM_USAGE = "{PRFX} <sprite:blocks:item/writable_book> <#94A3B8>Usage:</#94A3B8> <#FDE68A>/premium [current password] confirm</#FDE68A>";
 
-      public String EVENT_CANCELLED = "{PRFX} Authorization event was cancelled";
+      public String EVENT_CANCELLED = "{PRFX} <sprite:blocks:item/barrier> <#FB7185>The authorization event was cancelled.</#FB7185>";
 
-      public String FORCE_UNREGISTER_SUCCESSFUL = "{PRFX} &6{0} &asuccessfully unregistered!";
-      public String FORCE_UNREGISTER_KICK = "{PRFX}{NL}&aYou have been unregistered by an administrator!";
-      public String FORCE_UNREGISTER_NOT_SUCCESSFUL = "{PRFX} &cUnable to unregister &6{0}&c. Most likely this player has never been on this server.";
-      public String FORCE_UNREGISTER_USAGE = "{PRFX} Usage: &6/forceunregister <nickname>";
+      public String FORCE_UNREGISTER_SUCCESSFUL = "{PRFX} <sprite:blocks:item/emerald> <#4ADE80><#FDE68A>{0}</#FDE68A><#4ADE80> was unregistered.</#4ADE80></#4ADE80>";
+      public String FORCE_UNREGISTER_KICK = "{PRFX}{NL}{NL}<sprite:blocks:item/paper> <#FBBF24>An administrator unregistered your account.</#FBBF24>";
+      public String FORCE_UNREGISTER_NOT_SUCCESSFUL = "{PRFX} <sprite:blocks:item/barrier> <#FB7185>Could not unregister <#FDE68A>{0}</#FDE68A><#FB7185>. This player has probably never joined.</#FB7185></#FB7185>";
+      public String FORCE_UNREGISTER_USAGE = "{PRFX} <sprite:blocks:item/writable_book> <#94A3B8>Usage:</#94A3B8> <#FDE68A>/forceunregister [nickname]</#FDE68A>";
 
-      public String REGISTRATIONS_DISABLED_KICK = "{PRFX} Registrations are currently disabled.";
+      public String REGISTRATIONS_DISABLED_KICK = "{PRFX}{NL}{NL}<sprite:blocks:item/barrier> <#FBBF24>Registrations are currently disabled.</#FBBF24>";
 
-      public String CHANGE_PASSWORD_SUCCESSFUL = "{PRFX} &aSuccessfully changed password!";
+      public String CHANGE_PASSWORD_SUCCESSFUL = "{PRFX} <sprite:blocks:item/emerald> <#4ADE80>Password changed!</#4ADE80>";
       @Comment("Or if change-password-need-old-pass set to false remove the \"<old password>\" part.")
-      public String CHANGE_PASSWORD_USAGE = "{PRFX} Usage: &6/changepassword <old password> <new password>";
+      public String CHANGE_PASSWORD_USAGE = "{PRFX} <sprite:blocks:item/writable_book> <#94A3B8>Usage:</#94A3B8> <#FDE68A>/changepassword [old password] [new password]</#FDE68A>";
 
-      public String FORCE_CHANGE_PASSWORD_SUCCESSFUL = "{PRFX} &aSuccessfully changed password for player &6{0}&a!";
-      public String FORCE_CHANGE_PASSWORD_MESSAGE = "{PRFX} &aYour password has been changed to &6{0} &aby an administator!";
-      public String FORCE_CHANGE_PASSWORD_NOT_SUCCESSFUL = "{PRFX} &cUnable to change password for &6{0}&c. Most likely this player has never been on this server.";
-      public String FORCE_CHANGE_PASSWORD_NOT_REGISTERED = "{PRFX} &cPlayer &6{0}&c is not registered.";
-      public String FORCE_CHANGE_PASSWORD_USAGE = "{PRFX} Usage: &6/forcechangepassword <nickname> <new password>";
+      public String FORCE_CHANGE_PASSWORD_SUCCESSFUL = "{PRFX} <sprite:blocks:item/emerald> <#4ADE80>Changed the password of <#FDE68A>{0}</#FDE68A><#4ADE80>.</#4ADE80></#4ADE80>";
+      public String FORCE_CHANGE_PASSWORD_MESSAGE = "{PRFX} <sprite:blocks:item/name_tag> <#4ADE80>An administrator changed your password to <#FDE68A>{0}</#FDE68A><#4ADE80>.</#4ADE80></#4ADE80>";
+      public String FORCE_CHANGE_PASSWORD_NOT_SUCCESSFUL = "{PRFX} <sprite:blocks:item/barrier> <#FB7185>Could not change the password of <#FDE68A>{0}</#FDE68A><#FB7185>. This player has probably never joined.</#FB7185></#FB7185>";
+      public String FORCE_CHANGE_PASSWORD_NOT_REGISTERED = "{PRFX} <sprite:blocks:item/barrier> <#FB7185>Player <#FDE68A>{0}</#FDE68A><#FB7185> is not registered.</#FB7185></#FB7185>";
+      public String FORCE_CHANGE_PASSWORD_USAGE = "{PRFX} <sprite:blocks:item/writable_book> <#94A3B8>Usage:</#94A3B8> <#FDE68A>/forcechangepassword [nickname] [new password]</#FDE68A>";
 
-      public String FORCE_REGISTER_USAGE = "{PRFX} Usage: &6/forceregister <nickname> <password>";
-      public String FORCE_REGISTER_INCORRECT_NICKNAME = "{PRFX} &cNickname contains forbidden characters.";
-      public String FORCE_REGISTER_TAKEN_NICKNAME = "{PRFX} &cThis nickname is already taken.";
-      public String FORCE_REGISTER_SUCCESSFUL = "{PRFX} &aSuccessfully registered player &6{0}&a!";
-      public String FORCE_REGISTER_NOT_SUCCESSFUL = "{PRFX} &cUnable to register player &6{0}&c.";
+      public String FORCE_REGISTER_USAGE = "{PRFX} <sprite:blocks:item/writable_book> <#94A3B8>Usage:</#94A3B8> <#FDE68A>/forceregister [nickname] [password]</#FDE68A>";
+      public String FORCE_REGISTER_INCORRECT_NICKNAME = "{PRFX} <sprite:blocks:item/name_tag> <#FB7185>That nickname contains forbidden characters.</#FB7185>";
+      public String FORCE_REGISTER_TAKEN_NICKNAME = "{PRFX} <sprite:blocks:item/name_tag> <#FB7185>That nickname is already taken.</#FB7185>";
+      public String FORCE_REGISTER_SUCCESSFUL = "{PRFX} <sprite:blocks:item/emerald> <#4ADE80>Registered player <#FDE68A>{0}</#FDE68A><#4ADE80>.</#4ADE80></#4ADE80>";
+      public String FORCE_REGISTER_NOT_SUCCESSFUL = "{PRFX} <sprite:blocks:item/barrier> <#FB7185>Could not register player <#FDE68A>{0}</#FDE68A><#FB7185>.</#FB7185></#FB7185>";
 
-      public String FORCE_LOGIN_USAGE = "{PRFX} Usage: &6/forcelogin <nickname>";
-      public String FORCE_LOGIN_SUCCESSFUL = "{PRFX} &aSuccessfully authenticated &6{0}&a!";
-      public String FORCE_LOGIN_UNKNOWN_PLAYER = "{PRFX} &cUnable to find authenticating player with username &6{0}&a!";
+      public String FORCE_LOGIN_USAGE = "{PRFX} <sprite:blocks:item/writable_book> <#94A3B8>Usage:</#94A3B8> <#FDE68A>/forcelogin [nickname]</#FDE68A>";
+      public String FORCE_LOGIN_SUCCESSFUL = "{PRFX} <sprite:blocks:item/iron_door> <#4ADE80>Authenticated <#FDE68A>{0}</#FDE68A><#4ADE80>.</#4ADE80></#4ADE80>";
+      public String FORCE_LOGIN_UNKNOWN_PLAYER = "{PRFX} <sprite:blocks:item/name_tag> <#FB7185>No authenticating player named <#FDE68A>{0}</#FDE68A><#FB7185> was found.</#FB7185></#FB7185>";
 
-      public String TOTP = "{PRFX} Please, enter your 2FA key using &6/2fa <key>";
+      public String TOTP = "{PRFX} <sprite:blocks:item/ender_eye> <#7DD3FC>Enter your 2FA code with <#FDE68A>/2fa [code]</#FDE68A></#7DD3FC>";
       @Comment(value = "Can be empty.", at = Comment.At.SAME_LINE)
-      public String TOTP_TITLE = "{PRFX}";
+      public String TOTP_TITLE = "<sprite:blocks:item/ender_eye> <#A78BFA><b>Two-factor</b></#A78BFA>";
       @Comment(value = "Can be empty.", at = Comment.At.SAME_LINE)
-      public String TOTP_SUBTITLE = "&aEnter your 2FA key using &6/2fa <key>";
-      public String TOTP_SUCCESSFUL = "{PRFX} &aSuccessfully enabled 2FA!";
-      public String TOTP_DISABLED = "{PRFX} &aSuccessfully disabled 2FA!";
+      public String TOTP_SUBTITLE = "<#7DD3FC>Use </#7DD3FC><#FDE68A>/2fa [code]</#FDE68A>";
+      public String TOTP_SUCCESSFUL = "{PRFX} <sprite:blocks:item/ender_eye> <#4ADE80>2FA enabled!</#4ADE80>";
+      public String TOTP_DISABLED = "{PRFX} <sprite:blocks:item/ender_eye> <#4ADE80>2FA disabled!</#4ADE80>";
       @Comment("Or if totp-need-pass set to false remove the \"<current password>\" part.")
-      public String TOTP_USAGE = "{PRFX} Usage: &6/2fa enable <current password>&f or &6/2fa disable <totp key>&f.";
-      public String TOTP_WRONG = "{PRFX} &cWrong 2FA key!";
-      public String TOTP_ALREADY_ENABLED = "{PRFX} &c2FA is already enabled. Disable it using &6/2fa disable <key>&c.";
-      public String TOTP_QR = "{PRFX} Click here to open 2FA QR code in browser.";
-      public String TOTP_TOKEN = "{PRFX} &aYour 2FA token &7(Click to copy)&a: &6{0}";
-      public String TOTP_RECOVERY = "{PRFX} &aYour recovery codes &7(Click to copy)&a: &6{0}";
+      public String TOTP_USAGE = "{PRFX} <sprite:blocks:item/writable_book> <#94A3B8>Usage:</#94A3B8> <#FDE68A>/2fa enable [current password]</#FDE68A><#94A3B8> or </#94A3B8><#FDE68A>/2fa disable [code]</#FDE68A>";
+      public String TOTP_WRONG = "{PRFX} <sprite:blocks:item/ender_eye> <#FB7185>Wrong 2FA code.</#FB7185>";
+      public String TOTP_ALREADY_ENABLED = "{PRFX} <sprite:blocks:item/ender_eye> <#FB7185>2FA is already enabled. Disable it with <#FDE68A>/2fa disable [code]</#FDE68A><#FB7185>.</#FB7185></#FB7185>";
+      public String TOTP_QR = "{PRFX} <sprite:blocks:item/ender_eye> <#7DD3FC><#22D3EE><u>Click here to open the 2FA QR code in your browser.</u></#22D3EE></#7DD3FC>";
+      public String TOTP_TOKEN = "{PRFX} <sprite:blocks:item/ender_eye> <#4ADE80>Your 2FA token <#94A3B8>(click to copy)</#94A3B8><#4ADE80>: </#4ADE80><#FDE68A>{0}</#FDE68A></#4ADE80>";
+      public String TOTP_RECOVERY = "{PRFX} <sprite:blocks:item/ender_eye> <#4ADE80>Your recovery codes <#94A3B8>(click to copy)</#94A3B8><#4ADE80>: </#4ADE80><#FDE68A>{0}</#FDE68A></#4ADE80>";
 
-      public String DESTROY_SESSION_SUCCESSFUL = "{PRFX} &eYour session is now destroyed, you'll need to log in again after reconnecting.";
+      public String DESTROY_SESSION_SUCCESSFUL = "{PRFX} <sprite:blocks:item/paper> <#FBBF24>Your session was destroyed, you will need to log in again after reconnecting.</#FBBF24>";
 
-      public String MOD_SESSION_EXPIRED = "{PRFX} Your session has expired, log in again.";
+      @Comment("Dialog (GUI) texts, shown to Minecraft 1.21.6+ clients when use-dialogs is enabled. Older clients use the chat commands.")
+      public String DIALOG_REGISTER_TITLE = "<sprite:blocks:item/writable_book> <gradient:#8B5CF6:#22D3EE><b>Create your account</b></gradient>";
+      public String DIALOG_REGISTER_BODY = "<#E2E8F0>Pick a password to protect your account.</#E2E8F0>{NL}<#94A3B8>Your password is visible while you type, make sure nobody is watching.</#94A3B8>";
+      public String DIALOG_LOGIN_TITLE = "<sprite:blocks:item/iron_door> <gradient:#8B5CF6:#22D3EE><b>Welcome back</b></gradient>";
+      public String DIALOG_LOGIN_BODY = "<#E2E8F0>Enter your password to continue.</#E2E8F0>{NL}<#FDE68A>{0}</#FDE68A><#94A3B8> attempts left.</#94A3B8>";
+      public String DIALOG_TOTP_TITLE = "<sprite:blocks:item/ender_eye> <gradient:#8B5CF6:#22D3EE><b>Two-factor check</b></gradient>";
+      public String DIALOG_TOTP_BODY = "<#E2E8F0>Enter the 6-digit code from your authenticator app.</#E2E8F0>";
+      public String DIALOG_PASSWORD_LABEL = "<sprite:blocks:item/iron_door> <#C4B5FD>Password</#C4B5FD>";
+      public String DIALOG_REPEAT_PASSWORD_LABEL = "<sprite:blocks:item/iron_door> <#C4B5FD>Repeat password</#C4B5FD>";
+      public String DIALOG_TOTP_LABEL = "<sprite:blocks:item/ender_eye> <#C4B5FD>2FA code</#C4B5FD>";
+      public String DIALOG_REGISTER_BUTTON = "<sprite:blocks:item/emerald> <#4ADE80><b>Register</b></#4ADE80>";
+      public String DIALOG_LOGIN_BUTTON = "<sprite:blocks:item/emerald> <#4ADE80><b>Log in</b></#4ADE80>";
+      public String DIALOG_TOTP_BUTTON = "<sprite:blocks:item/emerald> <#4ADE80><b>Verify</b></#4ADE80>";
+      public String DIALOG_QUIT_BUTTON = "<sprite:blocks:item/barrier> <#FB7185>Leave</#FB7185>";
+      public String DIALOG_ERROR_PREFIX = "<sprite:blocks:item/redstone> ";
+      public String DIALOG_QUIT_KICK = "{PRFX}{NL}{NL}<sprite:blocks:item/barrier> <#94A3B8>You left the login screen.</#94A3B8>";
+
+      public String MOD_SESSION_EXPIRED = "{PRFX} <sprite:blocks:item/glowstone_dust> <#FBBF24>Your session has expired, log in again.</#FBBF24>";
     }
   }
 

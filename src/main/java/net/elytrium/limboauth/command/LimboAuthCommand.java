@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
+import net.elytrium.limboauth.Msg;
 import net.elytrium.limboauth.LimboAuth;
 import net.elytrium.limboauth.Settings;
 import net.kyori.adventure.text.Component;
@@ -96,17 +97,17 @@ public class LimboAuthCommand extends RatelimitedCommand {
   }
 
   private void showHelp(CommandSource source) {
-    HELP_MESSAGE.forEach(source::sendMessage);
+    HELP_MESSAGE.forEach(line -> Msg.send(source, line));
 
     List<Subcommand> availableSubcommands = Arrays.stream(Subcommand.values())
         .filter(command -> command.hasPermission(source))
         .collect(Collectors.toList());
 
     if (availableSubcommands.size() > 0) {
-      source.sendMessage(AVAILABLE_SUBCOMMANDS_MESSAGE);
-      availableSubcommands.forEach(command -> source.sendMessage(command.getMessageLine()));
+      Msg.send(source, AVAILABLE_SUBCOMMANDS_MESSAGE);
+      availableSubcommands.forEach(command -> Msg.send(source, command.getMessageLine()));
     } else {
-      source.sendMessage(NO_AVAILABLE_SUBCOMMANDS_MESSAGE);
+      Msg.send(source, NO_AVAILABLE_SUBCOMMANDS_MESSAGE);
     }
   }
 
@@ -114,7 +115,7 @@ public class LimboAuthCommand extends RatelimitedCommand {
     RELOAD("Reload config.", Settings.IMP.MAIN.COMMAND_PERMISSION_STATE.RELOAD,
         (LimboAuthCommand parent, CommandSource source, String[] args) -> {
           parent.plugin.reload();
-          source.sendMessage(LimboAuth.getSerializer().deserialize(Settings.IMP.MAIN.STRINGS.RELOAD));
+          Msg.send(source, LimboAuth.getSerializer().deserialize(Settings.IMP.MAIN.STRINGS.RELOAD));
         });
 
     private final String command;

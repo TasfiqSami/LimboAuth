@@ -21,6 +21,7 @@ import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.proxy.Player;
 import net.elytrium.commons.kyori.serialization.Serializer;
+import net.elytrium.limboauth.Msg;
 import net.elytrium.limboauth.LimboAuth;
 import net.elytrium.limboauth.Settings;
 import net.kyori.adventure.text.Component;
@@ -44,9 +45,9 @@ public class DestroySessionCommand extends RatelimitedCommand {
   public void execute(CommandSource source, String[] args) {
     if (source instanceof Player) {
       this.plugin.removePlayerFromCache(((Player) source).getUsername());
-      source.sendMessage(this.successful);
+      Msg.send(source, this.successful);
     } else {
-      source.sendMessage(this.notPlayer);
+      Msg.send(source, this.notPlayer);
     }
   }
 

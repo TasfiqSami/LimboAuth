@@ -32,6 +32,7 @@ import java.sql.SQLException;
 import java.text.MessageFormat;
 import java.util.Locale;
 import net.elytrium.commons.kyori.serialization.Serializer;
+import net.elytrium.limboauth.Msg;
 import net.elytrium.limboauth.LimboAuth;
 import net.elytrium.limboauth.Settings;
 import net.elytrium.limboauth.handler.AuthSessionHandler;
@@ -92,7 +93,7 @@ public class TotpCommand extends RatelimitedCommand {
   public void execute(CommandSource source, String[] args) {
     if (source instanceof Player) {
       if (args.length == 0) {
-        source.sendMessage(this.usage);
+        Msg.send(source, this.usage);
       } else {
         String username = ((Player) source).getUsername();
         String usernameLowercase = username.toLowerCase(Locale.ROOT);
@@ -103,18 +104,18 @@ public class TotpCommand extends RatelimitedCommand {
           if (this.needPassword ? args.length == 2 : args.length == 1) {
             playerInfo = AuthSessionHandler.fetchInfoLowercased(this.playerDao, usernameLowercase);
             if (playerInfo == null) {
-              source.sendMessage(this.notRegistered);
+              Msg.send(source, this.notRegistered);
               return;
             } else if (playerInfo.getHash().isEmpty()) {
-              source.sendMessage(this.crackedCommand);
+              Msg.send(source, this.crackedCommand);
               return;
             } else if (this.needPassword && !AuthSessionHandler.checkPassword(args[1], playerInfo, this.playerDao)) {
-              source.sendMessage(this.wrongPassword);
+              Msg.send(source, this.wrongPassword);
               return;
             }
 
             if (!playerInfo.getTotpToken().isEmpty()) {
-              source.sendMessage(this.alreadyEnabled);
+              Msg.send(source, this.alreadyEnabled);
               return;
             }
 
@@ -125,10 +126,10 @@ public class TotpCommand extends RatelimitedCommand {
               updateBuilder.updateColumnValue(RegisteredPlayer.TOTP_TOKEN_FIELD, secret);
               updateBuilder.update();
             } catch (SQLException e) {
-              source.sendMessage(this.errorOccurred);
+              Msg.send(source, this.errorOccurred);
               throw new SQLRuntimeException(e);
             }
-            source.sendMessage(this.successful);
+            Msg.send(source, this.successful);
 
             QrData data = new QrData.Builder()
                 .label(username)
@@ -136,23 +137,23 @@ public class TotpCommand extends RatelimitedCommand {
                 .issuer(this.issuer)
                 .build();
             String qrUrl = this.qrGeneratorUrl.replace("{data}", URLEncoder.encode(data.getUri(), StandardCharsets.UTF_8));
-            source.sendMessage(this.qr.clickEvent(ClickEvent.openUrl(qrUrl)));
+            Msg.send(source, this.qr.clickEvent(ClickEvent.openUrl(qrUrl)));
 
             Serializer serializer = LimboAuth.getSerializer();
-            source.sendMessage(serializer.deserialize(MessageFormat.format(this.token, secret))
+            Msg.send(source, serializer.deserialize(MessageFormat.format(this.token, secret))
                 .clickEvent(ClickEvent.copyToClipboard(secret)));
             String codes = String.join(", ", this.codesGenerator.generateCodes(this.recoveryCodesAmount));
-            source.sendMessage(serializer.deserialize(MessageFormat.format(this.recovery, codes))
+            Msg.send(source, serializer.deserialize(MessageFormat.format(this.recovery, codes))
                 .clickEvent(ClickEvent.copyToClipboard(codes)));
           } else {
-            source.sendMessage(this.usage);
+            Msg.send(source, this.usage);
           }
         } else if (args[0].equalsIgnoreCase("disable")) {
           if (args.length == 2) {
             playerInfo = AuthSessionHandler.fetchInfoLowercased(this.playerDao, usernameLowercase);
 
             if (playerInfo == null) {
-              source.sendMessage(this.notRegistered);
+              Msg.send(source, this.notRegistered);
               return;
             }
 
@@ -163,23 +164,23 @@ public class TotpCommand extends RatelimitedCommand {
                 updateBuilder.updateColumnValue(RegisteredPlayer.TOTP_TOKEN_FIELD, "");
                 updateBuilder.update();
 
-                source.sendMessage(this.disabled);
+                Msg.send(source, this.disabled);
               } catch (SQLException e) {
-                source.sendMessage(this.errorOccurred);
+                Msg.send(source, this.errorOccurred);
                 throw new SQLRuntimeException(e);
               }
             } else {
-              source.sendMessage(this.wrong);
+              Msg.send(source, this.wrong);
             }
           } else {
-            source.sendMessage(this.usage);
+            Msg.send(source, this.usage);
           }
         } else {
-          source.sendMessage(this.usage);
+          Msg.send(source, this.usage);
         }
       }
     } else {
-      source.sendMessage(this.notPlayer);
+      Msg.send(source, this.notPlayer);
     }
   }
 

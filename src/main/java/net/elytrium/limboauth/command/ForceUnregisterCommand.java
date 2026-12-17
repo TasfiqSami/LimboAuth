@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import net.elytrium.commons.kyori.serialization.Serializer;
 import net.elytrium.commons.velocity.commands.SuggestUtils;
+import net.elytrium.limboauth.Msg;
 import net.elytrium.limboauth.LimboAuth;
 import net.elytrium.limboauth.Settings;
 import net.elytrium.limboauth.event.AuthUnregisterEvent;
@@ -73,14 +74,14 @@ public class ForceUnregisterCommand extends RatelimitedCommand {
         this.plugin.getServer().getEventManager().fireAndForget(new AuthUnregisterEvent(playerNick));
         this.playerDao.deleteById(usernameLowercased);
         this.plugin.removePlayerFromCacheLowercased(usernameLowercased);
-        this.server.getPlayer(playerNick).ifPresent(player -> player.disconnect(this.kick));
-        source.sendMessage(serializer.deserialize(MessageFormat.format(this.successful, playerNick)));
+        this.server.getPlayer(playerNick).ifPresent(player -> Msg.kick(player, this.kick));
+        Msg.send(source, serializer.deserialize(MessageFormat.format(this.successful, playerNick)));
       } catch (SQLException e) {
-        source.sendMessage(serializer.deserialize(MessageFormat.format(this.notSuccessful, playerNick)));
+        Msg.send(source, serializer.deserialize(MessageFormat.format(this.notSuccessful, playerNick)));
         throw new SQLRuntimeException(e);
       }
     } else {
-      source.sendMessage(this.usage);
+      Msg.send(source, this.usage);
     }
   }
 

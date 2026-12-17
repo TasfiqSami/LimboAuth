@@ -22,6 +22,7 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 import net.elytrium.commons.kyori.serialization.Serializer;
+import net.elytrium.limboauth.Msg;
 import net.elytrium.limboauth.LimboAuth;
 import net.elytrium.limboauth.Settings;
 import net.elytrium.limboauth.handler.AuthSessionHandler;
@@ -51,14 +52,14 @@ public class ForceLoginCommand extends RatelimitedCommand {
       Serializer serializer = LimboAuth.getSerializer();
       AuthSessionHandler handler = this.plugin.getAuthenticatingPlayer(nickname);
       if (handler == null) {
-        source.sendMessage(serializer.deserialize(MessageFormat.format(this.unknownPlayer, nickname)));
+        Msg.send(source, serializer.deserialize(MessageFormat.format(this.unknownPlayer, nickname)));
         return;
       }
 
       handler.finishLogin();
-      source.sendMessage(serializer.deserialize(MessageFormat.format(this.successful, nickname)));
+      Msg.send(source, serializer.deserialize(MessageFormat.format(this.successful, nickname)));
     } else {
-      source.sendMessage(this.usage);
+      Msg.send(source, this.usage);
     }
   }
 

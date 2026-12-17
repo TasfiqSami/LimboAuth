@@ -24,6 +24,7 @@ import java.sql.SQLException;
 import java.text.MessageFormat;
 import java.util.Locale;
 import net.elytrium.commons.kyori.serialization.Serializer;
+import net.elytrium.limboauth.Msg;
 import net.elytrium.limboauth.LimboAuth;
 import net.elytrium.limboauth.Settings;
 import net.elytrium.limboauth.model.RegisteredPlayer;
@@ -61,26 +62,26 @@ public class ForceRegisterCommand extends RatelimitedCommand {
       Serializer serializer = LimboAuth.getSerializer();
       try {
         if (!this.plugin.getNicknameValidationPattern().matcher(nickname).matches()) {
-          source.sendMessage(this.incorrectNickname);
+          Msg.send(source, this.incorrectNickname);
           return;
         }
 
         String lowercaseNickname = nickname.toLowerCase(Locale.ROOT);
         if (this.playerDao.idExists(lowercaseNickname)) {
-          source.sendMessage(this.takenNickname);
+          Msg.send(source, this.takenNickname);
           return;
         }
 
         RegisteredPlayer player = new RegisteredPlayer(nickname, "", "").setPassword(password);
         this.playerDao.create(player);
 
-        source.sendMessage(serializer.deserialize(MessageFormat.format(this.successful, nickname)));
+        Msg.send(source, serializer.deserialize(MessageFormat.format(this.successful, nickname)));
       } catch (SQLException e) {
-        source.sendMessage(serializer.deserialize(MessageFormat.format(this.notSuccessful, nickname)));
+        Msg.send(source, serializer.deserialize(MessageFormat.format(this.notSuccessful, nickname)));
         throw new SQLRuntimeException(e);
       }
     } else {
-      source.sendMessage(this.usage);
+      Msg.send(source, this.usage);
     }
   }
 

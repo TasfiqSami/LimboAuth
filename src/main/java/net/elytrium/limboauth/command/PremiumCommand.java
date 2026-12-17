@@ -24,6 +24,7 @@ import com.velocitypowered.api.proxy.Player;
 import java.sql.SQLException;
 import java.util.Locale;
 import net.elytrium.commons.kyori.serialization.Serializer;
+import net.elytrium.limboauth.Msg;
 import net.elytrium.limboauth.LimboAuth;
 import net.elytrium.limboauth.Settings;
 import net.elytrium.limboauth.handler.AuthSessionHandler;
@@ -70,34 +71,34 @@ public class PremiumCommand extends RatelimitedCommand {
           String usernameLowercase = ((Player) source).getUsername().toLowerCase(Locale.ROOT);
           RegisteredPlayer player = AuthSessionHandler.fetchInfoLowercased(this.playerDao, usernameLowercase);
           if (player == null) {
-            source.sendMessage(this.notRegistered);
+            Msg.send(source, this.notRegistered);
           } else if (player.getHash().isEmpty()) {
-            source.sendMessage(this.alreadyPremium);
+            Msg.send(source, this.alreadyPremium);
           } else if (AuthSessionHandler.checkPassword(args[0], player, this.playerDao)) {
             if (this.plugin.isPremiumExternal(usernameLowercase).getState() == LimboAuth.PremiumState.PREMIUM_USERNAME) {
               try {
                 player.setHash("");
                 this.playerDao.update(player);
                 this.plugin.removePlayerFromCacheLowercased(usernameLowercase);
-                ((Player) source).disconnect(this.successful);
+                Msg.kick(((Player) source), this.successful);
               } catch (SQLException e) {
-                source.sendMessage(this.errorOccurred);
+                Msg.send(source, this.errorOccurred);
                 throw new SQLRuntimeException(e);
               }
             } else {
-              source.sendMessage(this.notPremium);
+              Msg.send(source, this.notPremium);
             }
           } else {
-            source.sendMessage(this.wrongPassword);
+            Msg.send(source, this.wrongPassword);
           }
 
           return;
         }
       }
 
-      source.sendMessage(this.usage);
+      Msg.send(source, this.usage);
     } else {
-      source.sendMessage(this.notPlayer);
+      Msg.send(source, this.notPlayer);
     }
   }
 

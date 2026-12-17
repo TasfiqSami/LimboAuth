@@ -25,6 +25,7 @@ import com.velocitypowered.api.proxy.Player;
 import java.sql.SQLException;
 import java.util.Locale;
 import net.elytrium.commons.kyori.serialization.Serializer;
+import net.elytrium.limboauth.Msg;
 import net.elytrium.limboauth.LimboAuth;
 import net.elytrium.limboauth.Settings;
 import net.elytrium.limboauth.event.ChangePasswordEvent;
@@ -67,7 +68,7 @@ public class ChangePasswordCommand extends RatelimitedCommand {
       RegisteredPlayer player = AuthSessionHandler.fetchInfoLowercased(this.playerDao, usernameLowercase);
 
       if (player == null) {
-        source.sendMessage(this.notRegistered);
+        Msg.send(source, this.notRegistered);
         return;
       }
 
@@ -75,16 +76,16 @@ public class ChangePasswordCommand extends RatelimitedCommand {
       boolean needOldPass = this.needOldPass && !onlineMode;
       if (needOldPass) {
         if (args.length < 2) {
-          source.sendMessage(this.usage);
+          Msg.send(source, this.usage);
           return;
         }
 
         if (!AuthSessionHandler.checkPassword(args[0], player, this.playerDao)) {
-          source.sendMessage(this.wrongPassword);
+          Msg.send(source, this.wrongPassword);
           return;
         }
       } else if (args.length < 1) {
-        source.sendMessage(this.usage);
+        Msg.send(source, this.usage);
         return;
       }
 
@@ -103,13 +104,13 @@ public class ChangePasswordCommand extends RatelimitedCommand {
         this.plugin.getServer().getEventManager().fireAndForget(
             new ChangePasswordEvent(player, needOldPass ? args[0] : null, oldHash, newPassword, newHash));
 
-        source.sendMessage(this.successful);
+        Msg.send(source, this.successful);
       } catch (SQLException e) {
-        source.sendMessage(this.errorOccurred);
+        Msg.send(source, this.errorOccurred);
         throw new SQLRuntimeException(e);
       }
     } else {
-      source.sendMessage(this.notPlayer);
+      Msg.send(source, this.notPlayer);
     }
   }
 

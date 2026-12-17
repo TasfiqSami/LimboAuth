@@ -20,6 +20,7 @@ package net.elytrium.limboauth.command;
 import com.velocitypowered.api.command.CommandSource;
 import com.velocitypowered.api.command.SimpleCommand;
 import com.velocitypowered.api.proxy.Player;
+import net.elytrium.limboauth.Msg;
 import net.elytrium.limboauth.LimboAuth;
 import net.elytrium.limboauth.Settings;
 import net.kyori.adventure.text.Component;
@@ -37,7 +38,7 @@ public abstract class RatelimitedCommand implements SimpleCommand {
     CommandSource source = invocation.source();
     if (source instanceof Player) {
       if (!LimboAuth.RATELIMITER.attempt(((Player) source).getRemoteAddress().getAddress())) {
-        source.sendMessage(this.ratelimited);
+        Msg.send(source, this.ratelimited);
         return;
       }
     }

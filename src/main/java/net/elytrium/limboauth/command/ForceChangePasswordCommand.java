@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import net.elytrium.commons.kyori.serialization.Serializer;
 import net.elytrium.commons.velocity.commands.SuggestUtils;
+import net.elytrium.limboauth.Msg;
 import net.elytrium.limboauth.LimboAuth;
 import net.elytrium.limboauth.Settings;
 import net.elytrium.limboauth.event.ChangePasswordEvent;
@@ -77,7 +78,7 @@ public class ForceChangePasswordCommand extends RatelimitedCommand {
         RegisteredPlayer registeredPlayer = AuthSessionHandler.fetchInfoLowercased(this.playerDao, nicknameLowercased);
 
         if (registeredPlayer == null) {
-          source.sendMessage(serializer.deserialize(MessageFormat.format(this.notRegistered, nickname)));
+          Msg.send(source, serializer.deserialize(MessageFormat.format(this.notRegistered, nickname)));
           return;
         }
 
@@ -91,17 +92,17 @@ public class ForceChangePasswordCommand extends RatelimitedCommand {
 
         this.plugin.removePlayerFromCacheLowercased(nicknameLowercased);
         this.server.getPlayer(nickname)
-            .ifPresent(player -> player.sendMessage(serializer.deserialize(MessageFormat.format(this.message, newPassword))));
+            .ifPresent(player -> Msg.send(player, serializer.deserialize(MessageFormat.format(this.message, newPassword))));
 
         this.plugin.getServer().getEventManager().fireAndForget(new ChangePasswordEvent(registeredPlayer, null, oldHash, newPassword, newHash));
 
-        source.sendMessage(serializer.deserialize(MessageFormat.format(this.successful, nickname)));
+        Msg.send(source, serializer.deserialize(MessageFormat.format(this.successful, nickname)));
       } catch (SQLException e) {
-        source.sendMessage(serializer.deserialize(MessageFormat.format(this.notSuccessful, nickname)));
+        Msg.send(source, serializer.deserialize(MessageFormat.format(this.notSuccessful, nickname)));
         throw new SQLRuntimeException(e);
       }
     } else {
-      source.sendMessage(this.usage);
+      Msg.send(source, this.usage);
     }
   }
 

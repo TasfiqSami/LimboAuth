@@ -42,7 +42,13 @@ import net.elytrium.limboapi.api.Limbo;
 import net.elytrium.limboapi.api.LimboSessionHandler;
 import net.elytrium.limboapi.api.player.LimboPlayer;
 import net.elytrium.limboauth.LimboAuth;
+import net.elytrium.limboauth.Msg;
 import net.elytrium.limboauth.Settings;
+import net.elytrium.limboauth.dialog.AuthDialogs;
+import net.elytrium.limboauth.dialog.ClearDialogPacket;
+import net.elytrium.limboauth.dialog.CustomClickActionPacket;
+import net.elytrium.limboauth.dialog.DialogProtocol;
+import net.elytrium.limboauth.dialog.ShowDialogPacket;
 import net.elytrium.limboauth.event.PostAuthorizationEvent;
 import net.elytrium.limboauth.event.PostRegisterEvent;
 import net.elytrium.limboauth.event.TaskEvent;
@@ -73,6 +79,8 @@ public class AuthSessionHandler implements LimboSessionHandler {
   private static Component[] loginWrongPassword;
   private static Component loginWrongPasswordKick;
   private static Component totp;
+  private static Component totpWrong;
+  private static Component dialogQuitKick;
   @Nullable
   private static Title totpTitle;
   private static Component register;
@@ -115,6 +123,10 @@ public class AuthSessionHandler implements LimboSessionHandler {
   private boolean totpState;
   private String tempPassword;
   private boolean tokenReceived;
+  private boolean dialogMode;
+  private boolean completed;
+  @Nullable
+  private Component lastError;
 
   public AuthSessionHandler(Dao<RegisteredPlayer, String> playerDao, Player proxyPlayer, LimboAuth plugin, @Nullable RegisteredPlayer playerInfo) {
     this.playerDao = playerDao;
@@ -152,17 +164,17 @@ public class AuthSessionHandler implements LimboSessionHandler {
           }
 
           if (sizeOfValidRegistrations >= Settings.IMP.MAIN.IP_LIMIT_REGISTRATIONS) {
-            this.proxyPlayer.disconnect(ipLimitKick);
+            Msg.kick(this.proxyPlayer, ipLimitKick);
             return;
           }
         }
       } catch (SQLException e) {
-        this.proxyPlayer.disconnect(databaseErrorKick);
+        Msg.kick(this.proxyPlayer, databaseErrorKick);
         throw new SQLRuntimeException(e);
       }
     } else {
       if (!this.proxyPlayer.getUsername().equals(this.playerInfo.getNickname())) {
-        this.proxyPlayer.disconnect(serializer.deserialize(
+        Msg.kick(this.proxyPlayer, serializer.deserialize(
             MessageFormat.format(wrongNicknameCaseKick, this.playerInfo.getNickname(), this.proxyPlayer.getUsername()))
         );
         return;
@@ -176,11 +188,12 @@ public class AuthSessionHandler implements LimboSessionHandler {
     float multiplier = 1000.0F / authTime;
     this.authMainTask = this.player.getScheduledExecutor().scheduleWithFixedDelay(() -> {
       if (System.currentTimeMillis() - this.joinTime > authTime) {
-        this.proxyPlayer.disconnect(timesUp);
+        Msg.kick(this.proxyPlayer, timesUp);
       } else {
         if (bossBarEnabled) {
           float secondsLeft = (authTime - (System.currentTimeMillis() - this.joinTime)) / 1000.0F;
-          this.bossBar.name(serializer.deserialize(MessageFormat.format(Settings.IMP.MAIN.STRINGS.BOSSBAR, (int) secondsLeft)));
+          this.bossBar.name(Msg.forVersion(this.proxyPlayer.getProtocolVersion(),
+              serializer.deserialize(MessageFormat.format(Settings.IMP.MAIN.STRINGS.BOSSBAR, (int) secondsLeft))));
           // It's possible, that the progress value can overcome 1, e.g. 1.0000001.
           this.bossBar.progress(Math.min(1.0F, secondsLeft * multiplier));
         }
@@ -193,6 +206,12 @@ public class AuthSessionHandler implements LimboSessionHandler {
 
     if (!this.loginOnlyByMod) {
       this.sendMessage(true);
+
+      if (Settings.IMP.MAIN.USE_DIALOGS && DialogProtocol.supports(this.proxyPlayer.getProtocolVersion())) {
+        this.dialogMode = true;
+        // The client needs a moment to finish joining before it can show a dialog.
+        this.player.getScheduledExecutor().schedule(this::openDialog, Math.max(0, Settings.IMP.MAIN.DIALOG_OPEN_DELAY), TimeUnit.MILLISECONDS);
+      }
     }
   }
 
@@ -203,67 +222,22 @@ public class AuthSessionHandler implements LimboSessionHandler {
     }
 
     if (!LimboAuth.RATELIMITER.attempt(this.proxyPlayer.getRemoteAddress().getAddress())) {
-      this.proxyPlayer.sendMessage(AuthSessionHandler.ratelimited);
+      Msg.send(this.proxyPlayer, AuthSessionHandler.ratelimited);
       return;
     }
 
-    String[] args = message.split(" ");
+    String[] args = message.trim().split("\\s+");
     if (args.length != 0 && this.checkArgsLength(args.length)) {
       Command command = Command.parse(args[0]);
       if (command == Command.REGISTER && !this.totpState && this.playerInfo == null) {
-        String password = args[1];
-        if (this.checkPasswordsRepeat(args) && this.checkPasswordLength(password) && this.checkPasswordStrength(password)) {
-          this.saveTempPassword(password);
-          RegisteredPlayer registeredPlayer = new RegisteredPlayer(this.proxyPlayer).setPassword(password);
-
-          try {
-            this.playerDao.create(registeredPlayer);
-            this.playerInfo = registeredPlayer;
-          } catch (SQLException e) {
-            this.proxyPlayer.disconnect(databaseErrorKick);
-            throw new SQLRuntimeException(e);
-          }
-
-          this.proxyPlayer.sendMessage(registerSuccessful);
-          if (registerSuccessfulTitle != null) {
-            this.proxyPlayer.showTitle(registerSuccessfulTitle);
-          }
-
-          this.plugin.getServer().getEventManager()
-              .fire(new PostRegisterEvent(this::finishAuth, this.player, this.playerInfo, this.tempPassword))
-              .thenAcceptAsync(this::finishAuth);
-        }
-
-        // {@code return} placed here (not above), because
-        // AuthSessionHandler#checkPasswordsRepeat, AuthSessionHandler#checkPasswordLength, and AuthSessionHandler#checkPasswordStrength methods are
-        // invoking Player#sendMessage that sends its own message in case if the return value is false.
-        // If we don't place {@code return} here, an another message (AuthSessionHandler#sendMessage) will be sent.
+        this.processRegister(args[1], args.length > 2 ? args[2] : null);
         return;
       } else if (command == Command.LOGIN && !this.totpState && this.playerInfo != null) {
-        String password = args[1];
-        this.saveTempPassword(password);
-
-        if (password.length() > 0 && checkPassword(password, this.playerInfo, this.playerDao)) {
-          if (this.playerInfo.getTotpToken().isEmpty()) {
-            this.finishLogin();
-          } else {
-            this.totpState = true;
-            this.sendMessage(true);
-          }
-        } else if (--this.attempts != 0) {
-          this.proxyPlayer.sendMessage(loginWrongPassword[this.attempts - 1]);
-          this.checkBruteforceAttempts();
-        } else {
-          this.proxyPlayer.disconnect(loginWrongPasswordKick);
-        }
-
+        this.processLogin(args[1]);
         return;
       } else if (command == Command.TOTP && this.totpState && this.playerInfo != null) {
-        if (TOTP_CODE_VERIFIER.isValidCode(this.playerInfo.getTotpToken(), args[1])) {
-          this.finishLogin();
+        if (this.processTotp(args[1])) {
           return;
-        } else {
-          this.checkBruteforceAttempts();
         }
       }
     }
@@ -271,8 +245,167 @@ public class AuthSessionHandler implements LimboSessionHandler {
     this.sendMessage(false);
   }
 
+  private void error(Component message) {
+    this.lastError = message;
+    Msg.send(this.proxyPlayer, message);
+  }
+
+  private void processRegister(String password, @Nullable String repeat) {
+    if (Settings.IMP.MAIN.REGISTER_NEED_REPEAT_PASSWORD && !password.equals(repeat)) {
+      this.error(registerDifferentPasswords);
+      return;
+    }
+
+    if (!this.checkPasswordLength(password) || !this.checkPasswordStrength(password)) {
+      return;
+    }
+
+    this.saveTempPassword(password);
+    RegisteredPlayer registeredPlayer = new RegisteredPlayer(this.proxyPlayer).setPassword(password);
+
+    try {
+      this.playerDao.create(registeredPlayer);
+      this.playerInfo = registeredPlayer;
+    } catch (SQLException e) {
+      Msg.kick(this.proxyPlayer, databaseErrorKick);
+      throw new SQLRuntimeException(e);
+    }
+
+    this.completed = true;
+    this.clearDialog();
+    Msg.send(this.proxyPlayer, registerSuccessful);
+    if (registerSuccessfulTitle != null) {
+      Msg.title(this.proxyPlayer, registerSuccessfulTitle);
+    }
+
+    this.plugin.getServer().getEventManager()
+        .fire(new PostRegisterEvent(this::finishAuth, this.player, this.playerInfo, this.tempPassword))
+        .thenAcceptAsync(this::finishAuth);
+  }
+
+  private void processLogin(String password) {
+    this.saveTempPassword(password);
+
+    if (password.length() > 0 && checkPassword(password, this.playerInfo, this.playerDao)) {
+      if (this.playerInfo.getTotpToken().isEmpty()) {
+        this.finishLogin();
+      } else {
+        this.totpState = true;
+        this.lastError = null;
+        this.sendMessage(true);
+      }
+    } else if (--this.attempts != 0) {
+      this.error(loginWrongPassword[this.attempts - 1]);
+      this.checkBruteforceAttempts();
+    } else {
+      Msg.kick(this.proxyPlayer, loginWrongPasswordKick);
+    }
+  }
+
+  /**
+   * Returns true if the login is finished.
+   */
+  private boolean processTotp(String code) {
+    if (TOTP_CODE_VERIFIER.isValidCode(this.playerInfo.getTotpToken(), code)) {
+      this.finishLogin();
+      return true;
+    } else {
+      this.lastError = totpWrong;
+      this.checkBruteforceAttempts();
+      return false;
+    }
+  }
+
+  private void openDialog() {
+    if (this.completed || !this.dialogMode || !this.proxyPlayer.isActive()) {
+      return;
+    }
+
+    try {
+      AuthDialogs.Spec spec = new AuthDialogs.Spec();
+      Settings.MAIN.STRINGS strings = Settings.IMP.MAIN.STRINGS;
+      Serializer serializer = LimboAuth.getSerializer();
+      spec.passwordLabel = serializer.deserialize(strings.DIALOG_PASSWORD_LABEL);
+      spec.repeatLabel = serializer.deserialize(strings.DIALOG_REPEAT_PASSWORD_LABEL);
+      spec.codeLabel = serializer.deserialize(strings.DIALOG_TOTP_LABEL);
+      spec.quitButton = serializer.deserialize(strings.DIALOG_QUIT_BUTTON);
+      spec.maxPasswordLength = Math.min(71, Settings.IMP.MAIN.MAX_PASSWORD_LENGTH);
+      if (this.lastError != null) {
+        spec.error = serializer.deserialize(strings.DIALOG_ERROR_PREFIX).append(this.lastError);
+        this.lastError = null;
+      }
+
+      if (this.totpState) {
+        spec.mode = AuthDialogs.Mode.TOTP;
+        spec.title = serializer.deserialize(strings.DIALOG_TOTP_TITLE);
+        spec.body = serializer.deserialize(strings.DIALOG_TOTP_BODY);
+        spec.submitButton = serializer.deserialize(strings.DIALOG_TOTP_BUTTON);
+      } else if (this.playerInfo == null) {
+        spec.mode = Settings.IMP.MAIN.REGISTER_NEED_REPEAT_PASSWORD ? AuthDialogs.Mode.REGISTER_REPEAT : AuthDialogs.Mode.REGISTER;
+        spec.title = serializer.deserialize(strings.DIALOG_REGISTER_TITLE);
+        spec.body = serializer.deserialize(strings.DIALOG_REGISTER_BODY);
+        spec.submitButton = serializer.deserialize(strings.DIALOG_REGISTER_BUTTON);
+      } else {
+        spec.mode = AuthDialogs.Mode.LOGIN;
+        spec.title = serializer.deserialize(strings.DIALOG_LOGIN_TITLE);
+        spec.body = serializer.deserialize(MessageFormat.format(strings.DIALOG_LOGIN_BODY, this.attempts));
+        spec.submitButton = serializer.deserialize(strings.DIALOG_LOGIN_BUTTON);
+      }
+
+      this.player.writePacketAndFlush(new ShowDialogPacket(AuthDialogs.build(this.proxyPlayer.getProtocolVersion(), spec)));
+    } catch (Throwable t) {
+      LimboAuth.getLogger().error("Unable to show the authorization dialog to {}, the chat commands still work.", this.proxyPlayer.getUsername(), t);
+      this.dialogMode = false;
+    }
+  }
+
+  private void clearDialog() {
+    if (this.dialogMode && this.player != null) {
+      this.player.writePacketAndFlush(new ClearDialogPacket());
+    }
+  }
+
+  private void handleDialogClick(CustomClickActionPacket packet) {
+    if (this.completed || !this.dialogMode) {
+      return;
+    }
+
+    if (AuthDialogs.QUIT_ID.equals(packet.getId())) {
+      Msg.kick(this.proxyPlayer, dialogQuitKick);
+      return;
+    }
+
+    if (!AuthDialogs.SUBMIT_ID.equals(packet.getId())) {
+      return;
+    }
+
+    if (!LimboAuth.RATELIMITER.attempt(this.proxyPlayer.getRemoteAddress().getAddress())) {
+      this.error(ratelimited);
+    } else if (this.totpState) {
+      this.processTotp(packet.getString(AuthDialogs.CODE_KEY).trim());
+    } else if (this.playerInfo == null) {
+      String password = packet.getString(AuthDialogs.PASSWORD_KEY);
+      String repeat = Settings.IMP.MAIN.REGISTER_NEED_REPEAT_PASSWORD ? packet.getString(AuthDialogs.REPEAT_KEY) : null;
+      if (password.isEmpty() || password.chars().anyMatch(Character::isWhitespace)) {
+        this.error(registerPasswordTooShort);
+      } else {
+        this.processRegister(password, repeat);
+      }
+    } else {
+      this.processLogin(packet.getString(AuthDialogs.PASSWORD_KEY));
+    }
+
+    // The dialog waits for a response from the server, so it has to be shown again (with the error, if any).
+    this.openDialog();
+  }
+
   @Override
   public void onGeneric(Object packet) {
+    if (packet instanceof CustomClickActionPacket) {
+      this.handleDialogClick((CustomClickActionPacket) packet);
+      return;
+    }
+
     if (Settings.IMP.MAIN.MOD.ENABLED && packet instanceof PluginMessagePacket) {
       PluginMessagePacket pluginMessage = (PluginMessagePacket) packet;
       String channel = pluginMessage.getChannel();
@@ -286,7 +419,7 @@ public class AuthSessionHandler implements LimboSessionHandler {
       } else if (channel.equals(this.plugin.getChannelIdentifier(this.proxyPlayer).getId())) {
         if (this.tokenReceived) {
           this.checkBruteforceAttempts();
-          this.proxyPlayer.disconnect(Component.empty());
+          Msg.kick(this.proxyPlayer, Component.empty());
           return;
         }
 
@@ -300,7 +433,7 @@ public class AuthSessionHandler implements LimboSessionHandler {
 
         if (data.readableBytes() < 16) {
           this.checkBruteforceAttempts();
-          this.proxyPlayer.sendMessage(sessionExpired);
+          Msg.send(this.proxyPlayer, sessionExpired);
           return;
         }
 
@@ -308,7 +441,7 @@ public class AuthSessionHandler implements LimboSessionHandler {
         long hash = data.readLong();
 
         if (this.playerInfo.getTokenIssuedAt() > issueTime) {
-          this.proxyPlayer.sendMessage(sessionExpired);
+          Msg.send(this.proxyPlayer, sessionExpired);
           return;
         }
 
@@ -320,7 +453,7 @@ public class AuthSessionHandler implements LimboSessionHandler {
 
         if (hash != correctHash) {
           this.checkBruteforceAttempts();
-          this.proxyPlayer.sendMessage(sessionExpired);
+          Msg.send(this.proxyPlayer, sessionExpired);
           return;
         }
 
@@ -332,7 +465,7 @@ public class AuthSessionHandler implements LimboSessionHandler {
   private void checkBruteforceAttempts() {
     this.plugin.incrementBruteforceAttempts(this.proxyPlayer.getRemoteAddress().getAddress());
     if (this.plugin.getBruteforceAttempts(this.proxyPlayer.getRemoteAddress().getAddress()) >= Settings.IMP.MAIN.BRUTEFORCE_MAX_ATTEMPTS) {
-      this.proxyPlayer.disconnect(loginWrongPasswordKick);
+      Msg.kick(this.proxyPlayer, loginWrongPasswordKick);
     }
   }
 
@@ -352,19 +485,19 @@ public class AuthSessionHandler implements LimboSessionHandler {
 
   private void sendMessage(boolean sendTitle) {
     if (this.totpState) {
-      this.proxyPlayer.sendMessage(totp);
+      Msg.send(this.proxyPlayer, totp);
       if (sendTitle && totpTitle != null) {
-        this.proxyPlayer.showTitle(totpTitle);
+        Msg.title(this.proxyPlayer, totpTitle);
       }
     } else if (this.playerInfo == null) {
-      this.proxyPlayer.sendMessage(register);
+      Msg.send(this.proxyPlayer, register);
       if (sendTitle && registerTitle != null) {
-        this.proxyPlayer.showTitle(registerTitle);
+        Msg.title(this.proxyPlayer, registerTitle);
       }
     } else {
-      this.proxyPlayer.sendMessage(login[this.attempts - 1]);
+      Msg.send(this.proxyPlayer, login[this.attempts - 1]);
       if (sendTitle && loginTitle != null) {
-        this.proxyPlayer.showTitle(loginTitle);
+        Msg.title(this.proxyPlayer, loginTitle);
       }
     }
   }
@@ -377,22 +510,14 @@ public class AuthSessionHandler implements LimboSessionHandler {
     }
   }
 
-  private boolean checkPasswordsRepeat(String[] args) {
-    if (!Settings.IMP.MAIN.REGISTER_NEED_REPEAT_PASSWORD || args[1].equals(args[2])) {
-      return true;
-    } else {
-      this.proxyPlayer.sendMessage(registerDifferentPasswords);
-      return false;
-    }
-  }
-
   private boolean checkPasswordLength(String password) {
-    int length = password.length();
-    if (length > Settings.IMP.MAIN.MAX_PASSWORD_LENGTH) {
-      this.proxyPlayer.sendMessage(registerPasswordTooLong);
+    // BCrypt works with bytes, so non-ASCII characters count more than once.
+    int length = password.getBytes(StandardCharsets.UTF_8).length;
+    if (length > Math.min(71, Settings.IMP.MAIN.MAX_PASSWORD_LENGTH)) {
+      Msg.send(this.proxyPlayer, registerPasswordTooLong);
       return false;
-    } else if (length < Settings.IMP.MAIN.MIN_PASSWORD_LENGTH) {
-      this.proxyPlayer.sendMessage(registerPasswordTooShort);
+    } else if (password.length() < Settings.IMP.MAIN.MIN_PASSWORD_LENGTH) {
+      Msg.send(this.proxyPlayer, registerPasswordTooShort);
       return false;
     } else {
       return true;
@@ -401,7 +526,7 @@ public class AuthSessionHandler implements LimboSessionHandler {
 
   private boolean checkPasswordStrength(String password) {
     if (Settings.IMP.MAIN.CHECK_PASSWORD_STRENGTH && this.plugin.getUnsafePasswords().contains(password)) {
-      this.proxyPlayer.sendMessage(registerPasswordUnsafe);
+      Msg.send(this.proxyPlayer, registerPasswordUnsafe);
       return false;
     } else {
       return true;
@@ -409,9 +534,11 @@ public class AuthSessionHandler implements LimboSessionHandler {
   }
 
   public void finishLogin() {
-    this.proxyPlayer.sendMessage(loginSuccessful);
+    this.completed = true;
+    this.clearDialog();
+    Msg.send(this.proxyPlayer, loginSuccessful);
     if (loginSuccessfulTitle != null) {
-      this.proxyPlayer.showTitle(loginSuccessfulTitle);
+      Msg.title(this.proxyPlayer, loginSuccessfulTitle);
     }
 
     this.plugin.clearBruteforceAttempts(this.proxyPlayer.getRemoteAddress().getAddress());
@@ -423,7 +550,7 @@ public class AuthSessionHandler implements LimboSessionHandler {
 
   private void finishAuth(TaskEvent event) {
     if (event.getResult() == TaskEvent.Result.CANCEL) {
-      this.proxyPlayer.disconnect(event.getReason());
+      Msg.kick(this.proxyPlayer, event.getReason());
       return;
     } else if (event.getResult() == TaskEvent.Result.WAIT) {
       return;
@@ -475,6 +602,8 @@ public class AuthSessionHandler implements LimboSessionHandler {
     }
     loginWrongPasswordKick = serializer.deserialize(Settings.IMP.MAIN.STRINGS.LOGIN_WRONG_PASSWORD_KICK);
     totp = serializer.deserialize(Settings.IMP.MAIN.STRINGS.TOTP);
+    totpWrong = serializer.deserialize(Settings.IMP.MAIN.STRINGS.TOTP_WRONG);
+    dialogQuitKick = serializer.deserialize(Settings.IMP.MAIN.STRINGS.DIALOG_QUIT_KICK);
     if (Settings.IMP.MAIN.STRINGS.TOTP_TITLE.isEmpty() && Settings.IMP.MAIN.STRINGS.TOTP_SUBTITLE.isEmpty()) {
       totpTitle = null;
     } else {

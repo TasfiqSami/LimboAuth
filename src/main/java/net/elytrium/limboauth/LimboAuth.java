@@ -90,6 +90,7 @@ import net.elytrium.limboapi.api.LimboFactory;
 import net.elytrium.limboapi.api.chunk.VirtualWorld;
 import net.elytrium.limboapi.api.command.LimboCommandMeta;
 import net.elytrium.limboapi.api.file.WorldFile;
+import net.elytrium.limboauth.dialog.DialogProtocol;
 import net.elytrium.limboauth.command.ChangePasswordCommand;
 import net.elytrium.limboauth.command.DestroySessionCommand;
 import net.elytrium.limboauth.command.ForceChangePasswordCommand;
@@ -156,7 +157,7 @@ public class LimboAuth {
   private final Set<String> forcedPreviously = Collections.synchronizedSet(new HashSet<>());
   private final Set<String> pendingLogins = ConcurrentHashMap.newKeySet();
 
-  private final HttpClient client = HttpClient.newHttpClient();
+  private final HttpClient client = HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(5)).build();
 
   private final ProxyServer server;
   private final Metrics.Factory metricsFactory;
@@ -231,10 +232,10 @@ public class LimboAuth {
     metrics.addCustomChart(new SingleLineChart("registered_players", () -> Math.toIntExact(this.playerDao.countOf())));
 
     this.server.getScheduler().buildTask(this, () -> {
-      if (!UpdatesChecker.checkVersionByURL("https://raw.githubusercontent.com/Elytrium/LimboAuth/master/VERSION", Settings.IMP.VERSION)) {
+      if (!UpdatesChecker.checkVersionByURL("https://raw.githubusercontent.com/TasfiqSami/LimboAuth/master/VERSION", Settings.IMP.VERSION)) {
         LOGGER.error("****************************************");
         LOGGER.warn("The new LimboAuth update was found, please update.");
-        LOGGER.error("https://github.com/Elytrium/LimboAuth/releases/");
+        LOGGER.error("https://github.com/TasfiqSami/LimboAuth/releases/");
         LOGGER.error("****************************************");
       }
     }).schedule();
@@ -404,6 +405,8 @@ public class LimboAuth {
         .registerCommand(new LimboCommandMeta(this.filterCommands(Settings.IMP.MAIN.REGISTER_COMMAND)))
         .registerCommand(new LimboCommandMeta(this.filterCommands(Settings.IMP.MAIN.LOGIN_COMMAND)));
 
+    DialogProtocol.register(this.authServer);
+
     if (Settings.IMP.MAIN.ENABLE_TOTP) {
       this.authServer.registerCommand(new LimboCommandMeta(this.filterCommands(Settings.IMP.MAIN.TOTP_COMMAND)));
     }
@@ -559,18 +562,18 @@ public class LimboAuth {
   public void authPlayer(Player player) {
     boolean isFloodgate = !Settings.IMP.MAIN.FLOODGATE_NEED_AUTH && this.floodgateApi.isFloodgatePlayer(player.getUniqueId());
     if (!isFloodgate && this.isForcedPreviously(player.getUsername()) && this.isPremium(player.getUsername())) {
-      player.disconnect(this.reconnectKick);
+      Msg.kick(player, this.reconnectKick);
       return;
     }
 
     if (this.getBruteforceAttempts(player.getRemoteAddress().getAddress()) >= Settings.IMP.MAIN.BRUTEFORCE_MAX_ATTEMPTS) {
-      player.disconnect(this.bruteforceAttemptKick);
+      Msg.kick(player, this.bruteforceAttemptKick);
       return;
     }
 
     String nickname = player.getUsername();
     if (!this.nicknameValidationPattern.matcher((isFloodgate) ? nickname.substring(this.floodgateApi.getPrefixLength()) : nickname).matches()) {
-      player.disconnect(this.nicknameInvalidKick);
+      Msg.kick(player, this.nicknameInvalidKick);
       return;
     }
 
@@ -610,17 +613,17 @@ public class LimboAuth {
           this.postLoginTasks.put(player.getUniqueId(), () -> {
             if (onlineMode) {
               if (this.loginPremium != null) {
-                player.sendMessage(this.loginPremium);
+                Msg.send(player, this.loginPremium);
               }
               if (this.loginPremiumTitle != null) {
-                player.showTitle(this.loginPremiumTitle);
+                Msg.title(player, this.loginPremiumTitle);
               }
             } else {
               if (this.loginFloodgate != null) {
-                player.sendMessage(this.loginFloodgate);
+                Msg.send(player, this.loginFloodgate);
               }
               if (this.loginFloodgateTitle != null) {
-                player.showTitle(this.loginFloodgateTitle);
+                Msg.title(player, this.loginFloodgateTitle);
               }
             }
           });
@@ -633,7 +636,7 @@ public class LimboAuth {
     EventManager eventManager = this.server.getEventManager();
     if (registeredPlayer == null) {
       if (Settings.IMP.MAIN.DISABLE_REGISTRATIONS) {
-        player.disconnect(this.registrationsDisabledKick);
+        Msg.kick(player, this.registrationsDisabledKick);
         return;
       }
 
@@ -663,7 +666,7 @@ public class LimboAuth {
         break;
       }
       case CANCEL: {
-        player.disconnect(event.getReason());
+        Msg.kick(player, event.getReason());
         break;
       }
       case WAIT: {
@@ -723,6 +726,7 @@ public class LimboAuth {
       HttpResponse<String> response = this.client.send(
           HttpRequest.newBuilder()
               .uri(URI.create(String.format(Settings.IMP.MAIN.ISPREMIUM_AUTH_URL, URLEncoder.encode(nickname, StandardCharsets.UTF_8))))
+              .timeout(java.time.Duration.ofSeconds(5))
               .build(),
           HttpResponse.BodyHandlers.ofString()
       );
@@ -969,6 +973,10 @@ public class LimboAuth {
 
   public static Serializer getSerializer() {
     return SERIALIZER;
+  }
+
+  public static Logger getLogger() {
+    return LOGGER;
   }
 
   public Limbo getAuthServer() {

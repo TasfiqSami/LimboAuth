@@ -24,6 +24,7 @@ import com.velocitypowered.api.proxy.Player;
 import java.sql.SQLException;
 import java.util.Locale;
 import net.elytrium.commons.kyori.serialization.Serializer;
+import net.elytrium.limboauth.Msg;
 import net.elytrium.limboauth.LimboAuth;
 import net.elytrium.limboauth.Settings;
 import net.elytrium.limboauth.event.AuthUnregisterEvent;
@@ -70,30 +71,30 @@ public class UnregisterCommand extends RatelimitedCommand {
           String usernameLowercase = username.toLowerCase(Locale.ROOT);
           RegisteredPlayer player = AuthSessionHandler.fetchInfoLowercased(this.playerDao, usernameLowercase);
           if (player == null) {
-            source.sendMessage(this.notRegistered);
+            Msg.send(source, this.notRegistered);
           } else if (player.getHash().isEmpty()) {
-            source.sendMessage(this.crackedCommand);
+            Msg.send(source, this.crackedCommand);
           } else if (AuthSessionHandler.checkPassword(args[0], player, this.playerDao)) {
             try {
               this.plugin.getServer().getEventManager().fireAndForget(new AuthUnregisterEvent(username));
               this.playerDao.deleteById(usernameLowercase);
               this.plugin.removePlayerFromCacheLowercased(usernameLowercase);
-              ((Player) source).disconnect(this.successful);
+              Msg.kick(((Player) source), this.successful);
             } catch (SQLException e) {
-              source.sendMessage(this.errorOccurred);
+              Msg.send(source, this.errorOccurred);
               throw new SQLRuntimeException(e);
             }
           } else {
-            source.sendMessage(this.wrongPassword);
+            Msg.send(source, this.wrongPassword);
           }
 
           return;
         }
       }
 
-      source.sendMessage(this.usage);
+      Msg.send(source, this.usage);
     } else {
-      source.sendMessage(this.notPlayer);
+      Msg.send(source, this.notPlayer);
     }
   }
 
