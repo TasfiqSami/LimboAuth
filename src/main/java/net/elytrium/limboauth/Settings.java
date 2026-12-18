@@ -157,6 +157,10 @@ public class Settings extends YamlConfig {
     public String TOTP_ISSUER = "LimboAuth by Elytrium";
     public int BCRYPT_COST = 10;
     public int LOGIN_ATTEMPTS = 3;
+    @Comment({
+        "Alt account limiter: maximum cracked (password) accounts per IP address, set to 0 to disable.",
+        "Premium accounts are not counted and are unlimited."
+    })
     public int IP_LIMIT_REGISTRATIONS = 3;
     public int TOTP_RECOVERY_CODES_AMOUNT = 16;
     @Comment("Time in milliseconds, when ip limit works, set to 0 for disable.")

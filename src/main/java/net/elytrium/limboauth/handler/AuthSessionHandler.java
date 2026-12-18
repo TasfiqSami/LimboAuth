@@ -37,7 +37,6 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 import net.elytrium.commons.kyori.serialization.Serializer;
 import net.elytrium.limboapi.api.Limbo;
 import net.elytrium.limboapi.api.LimboSessionHandler;
@@ -136,14 +135,14 @@ public class AuthSessionHandler implements LimboSessionHandler {
   private String tempPassword;
   private boolean tokenReceived;
   private boolean dialogMode;
-  private boolean resetPending;
-  private String resetCode;
+  private volatile boolean resetPending;
+  private volatile String resetCode;
   private long resetExpires;
   private int resetAttempts;
   private long lastResetRequest;
   private boolean completed;
   @Nullable
-  private Component lastError;
+  private volatile Component lastError;
 
   public AuthSessionHandler(Dao<RegisteredPlayer, String> playerDao, Player proxyPlayer, LimboAuth plugin, @Nullable RegisteredPlayer playerInfo) {
     this.playerDao = playerDao;
@@ -166,24 +165,9 @@ public class AuthSessionHandler implements LimboSessionHandler {
 
     if (this.playerInfo == null) {
       try {
-        String ip = this.proxyPlayer.getRemoteAddress().getAddress().getHostAddress();
-        List<RegisteredPlayer> alreadyRegistered = this.playerDao.queryForEq(RegisteredPlayer.IP_FIELD, ip);
-        if (alreadyRegistered != null) {
-          int sizeOfValidRegistrations = alreadyRegistered.size();
-          if (Settings.IMP.MAIN.IP_LIMIT_VALID_TIME > 0) {
-            for (RegisteredPlayer registeredPlayer : alreadyRegistered.stream()
-                .filter(registeredPlayer -> registeredPlayer.getRegDate() < System.currentTimeMillis() - Settings.IMP.MAIN.IP_LIMIT_VALID_TIME)
-                .collect(Collectors.toList())) {
-              registeredPlayer.setIP("");
-              this.playerDao.update(registeredPlayer);
-              --sizeOfValidRegistrations;
-            }
-          }
-
-          if (sizeOfValidRegistrations >= Settings.IMP.MAIN.IP_LIMIT_REGISTRATIONS) {
-            Msg.kick(this.proxyPlayer, ipLimitKick);
-            return;
-          }
+        if (this.isIpLimitReached()) {
+          Msg.kick(this.proxyPlayer, ipLimitKick);
+          return;
         }
       } catch (SQLException e) {
         Msg.kick(this.proxyPlayer, databaseErrorKick);
@@ -273,6 +257,42 @@ public class AuthSessionHandler implements LimboSessionHandler {
     this.sendMessage(false);
   }
 
+  /**
+   * Checks the alt account limit. Only cracked (password) accounts are counted, premium accounts are unlimited.
+   * A limit of 0 or less disables the check.
+   */
+  private boolean isIpLimitReached() throws SQLException {
+    int limit = Settings.IMP.MAIN.IP_LIMIT_REGISTRATIONS;
+    if (limit <= 0) {
+      return false;
+    }
+
+    String ip = this.proxyPlayer.getRemoteAddress().getAddress().getHostAddress();
+    List<RegisteredPlayer> accounts = this.playerDao.queryForEq(RegisteredPlayer.IP_FIELD, ip);
+    if (accounts == null) {
+      return false;
+    }
+
+    long validTime = Settings.IMP.MAIN.IP_LIMIT_VALID_TIME;
+    long now = System.currentTimeMillis();
+    int count = 0;
+    for (RegisteredPlayer account : accounts) {
+      if (account.getHash().isEmpty() || !account.getPremiumUuid().isEmpty()) {
+        continue;
+      }
+
+      if (validTime > 0 && account.getRegDate() < now - validTime) {
+        account.setIP("");
+        this.playerDao.update(account);
+        continue;
+      }
+
+      ++count;
+    }
+
+    return count >= limit;
+  }
+
   private void error(Component message) {
     this.lastError = message;
     Msg.send(this.proxyPlayer, message);
@@ -292,6 +312,17 @@ public class AuthSessionHandler implements LimboSessionHandler {
     if (email.isEmpty() ? Settings.IMP.MAIN.REQUIRE_EMAIL : !Mailer.isValidAddress(email)) {
       this.error(emailInvalid);
       return;
+    }
+
+    try {
+      // Checked again here, so several connections of one IP can not register at the same time to bypass the limit.
+      if (this.isIpLimitReached()) {
+        Msg.kick(this.proxyPlayer, ipLimitKick);
+        return;
+      }
+    } catch (SQLException e) {
+      Msg.kick(this.proxyPlayer, databaseErrorKick);
+      throw new SQLRuntimeException(e);
     }
 
     this.saveTempPassword(password);
@@ -667,6 +698,11 @@ public class AuthSessionHandler implements LimboSessionHandler {
   }
 
   private boolean checkPasswordStrength(String password) {
+    if (password.chars().anyMatch(Character::isWhitespace)) {
+      this.error(registerPasswordUnsafe);
+      return false;
+    }
+
     if (Settings.IMP.MAIN.CHECK_PASSWORD_STRENGTH && this.plugin.getUnsafePasswords().contains(password)) {
       this.error(registerPasswordUnsafe);
       return false;
