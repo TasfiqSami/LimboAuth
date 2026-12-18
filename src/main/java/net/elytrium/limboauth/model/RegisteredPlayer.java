@@ -40,6 +40,7 @@ public class RegisteredPlayer {
   public static final String UUID_FIELD = "UUID";
   public static final String PREMIUM_UUID_FIELD = "PREMIUMUUID";
   public static final String TOKEN_ISSUED_AT_FIELD = "ISSUEDTIME";
+  public static final String EMAIL_FIELD = "EMAIL";
 
   private static final BCrypt.Hasher HASHER = BCrypt.withDefaults();
 
@@ -72,6 +73,9 @@ public class RegisteredPlayer {
 
   @DatabaseField(columnName = LOGIN_DATE_FIELD)
   private Long loginDate = System.currentTimeMillis();
+
+  @DatabaseField(columnName = EMAIL_FIELD)
+  private String email = "";
 
   @DatabaseField(columnName = TOKEN_ISSUED_AT_FIELD)
   private Long tokenIssuedAt = System.currentTimeMillis();
@@ -113,6 +117,15 @@ public class RegisteredPlayer {
 
   public static String genHash(String password) {
     return HASHER.hashToString(Settings.IMP.MAIN.BCRYPT_COST, password.toCharArray());
+  }
+
+  public String getEmail() {
+    return this.email == null ? "" : this.email;
+  }
+
+  public RegisteredPlayer setEmail(String email) {
+    this.email = email;
+    return this;
   }
 
   public RegisteredPlayer setNickname(String nickname) {

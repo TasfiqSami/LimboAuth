@@ -34,6 +34,7 @@ import java.text.MessageFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -53,6 +54,7 @@ import net.elytrium.limboauth.event.PostAuthorizationEvent;
 import net.elytrium.limboauth.event.PostRegisterEvent;
 import net.elytrium.limboauth.event.TaskEvent;
 import net.elytrium.limboauth.migration.MigrationHash;
+import net.elytrium.limboauth.mail.Mailer;
 import net.elytrium.limboauth.model.RegisteredPlayer;
 import net.elytrium.limboauth.model.SQLRuntimeException;
 import net.kyori.adventure.bossbar.BossBar;
@@ -78,6 +80,16 @@ public class AuthSessionHandler implements LimboSessionHandler {
   private static Title registerSuccessfulTitle;
   private static Component[] loginWrongPassword;
   private static Component loginWrongPasswordKick;
+  private static final java.security.SecureRandom RESET_RANDOM = new java.security.SecureRandom();
+  private static Component emailInvalid;
+  private static Component forgotDisabled;
+  private static Component forgotNoEmail;
+  private static Component forgotFailed;
+  private static Component forgotCooldown;
+  private static Component resetUsage;
+  private static Component resetWrongCode;
+  private static Component resetNotRequested;
+  private static Component resetSuccessful;
   private static Component totp;
   private static Component totpWrong;
   private static Component dialogQuitKick;
@@ -124,6 +136,11 @@ public class AuthSessionHandler implements LimboSessionHandler {
   private String tempPassword;
   private boolean tokenReceived;
   private boolean dialogMode;
+  private boolean resetPending;
+  private String resetCode;
+  private long resetExpires;
+  private int resetAttempts;
+  private long lastResetRequest;
   private boolean completed;
   @Nullable
   private Component lastError;
@@ -227,19 +244,30 @@ public class AuthSessionHandler implements LimboSessionHandler {
     }
 
     String[] args = message.trim().split("\\s+");
-    if (args.length != 0 && this.checkArgsLength(args.length)) {
-      Command command = Command.parse(args[0]);
-      if (command == Command.REGISTER && !this.totpState && this.playerInfo == null) {
-        this.processRegister(args[1], args.length > 2 ? args[2] : null);
+    Command command = Command.parse(args[0]);
+    if (command == Command.REGISTER && !this.totpState && this.playerInfo == null) {
+      int base = Settings.IMP.MAIN.REGISTER_NEED_REPEAT_PASSWORD ? 3 : 2;
+      if (args.length == base || args.length == base + 1) {
+        this.processRegister(args[1], base == 3 ? args[2] : null, args.length > base ? args[base] : "");
         return;
-      } else if (command == Command.LOGIN && !this.totpState && this.playerInfo != null) {
-        this.processLogin(args[1]);
-        return;
-      } else if (command == Command.TOTP && this.totpState && this.playerInfo != null) {
-        if (this.processTotp(args[1])) {
-          return;
-        }
       }
+    } else if (command == Command.LOGIN && !this.totpState && !this.resetPending && this.playerInfo != null && args.length == 2) {
+      this.processLogin(args[1]);
+      return;
+    } else if (command == Command.TOTP && this.totpState && this.playerInfo != null && args.length == 2) {
+      if (this.processTotp(args[1])) {
+        return;
+      }
+    } else if (command == Command.FORGOT && !this.totpState && this.playerInfo != null && args.length == 1) {
+      this.processForgot();
+      return;
+    } else if (command == Command.RESET && !this.totpState && this.playerInfo != null) {
+      if (args.length == 3) {
+        this.processReset(args[1], args[2]);
+      } else {
+        this.error(resetUsage);
+      }
+      return;
     }
 
     this.sendMessage(false);
@@ -250,7 +278,7 @@ public class AuthSessionHandler implements LimboSessionHandler {
     Msg.send(this.proxyPlayer, message);
   }
 
-  private void processRegister(String password, @Nullable String repeat) {
+  private void processRegister(String password, @Nullable String repeat, String email) {
     if (Settings.IMP.MAIN.REGISTER_NEED_REPEAT_PASSWORD && !password.equals(repeat)) {
       this.error(registerDifferentPasswords);
       return;
@@ -260,8 +288,14 @@ public class AuthSessionHandler implements LimboSessionHandler {
       return;
     }
 
+    email = email.trim();
+    if (email.isEmpty() ? Settings.IMP.MAIN.REQUIRE_EMAIL : !Mailer.isValidAddress(email)) {
+      this.error(emailInvalid);
+      return;
+    }
+
     this.saveTempPassword(password);
-    RegisteredPlayer registeredPlayer = new RegisteredPlayer(this.proxyPlayer).setPassword(password);
+    RegisteredPlayer registeredPlayer = new RegisteredPlayer(this.proxyPlayer).setPassword(password).setEmail(email);
 
     try {
       this.playerDao.create(registeredPlayer);
@@ -316,6 +350,95 @@ public class AuthSessionHandler implements LimboSessionHandler {
     }
   }
 
+  private void processForgot() {
+    Settings.MAIN.EMAIL cfg = Settings.IMP.MAIN.EMAIL;
+    Mailer mailer = this.plugin.getMailer();
+    if (!mailer.isEnabled()) {
+      this.error(forgotDisabled);
+      return;
+    }
+
+    String email = this.playerInfo.getEmail();
+    if (email.isEmpty()) {
+      this.error(forgotNoEmail);
+      return;
+    }
+
+    long now = System.currentTimeMillis();
+    if (this.resetCode != null && now - this.lastResetRequest < cfg.RESEND_COOLDOWN_SECONDS * 1000L) {
+      // The previous code is still valid, only show the reset form again.
+      this.resetPending = true;
+      this.error(forgotCooldown);
+      return;
+    }
+
+    this.lastResetRequest = now;
+    this.resetCode = String.format("%06d", RESET_RANDOM.nextInt(1_000_000));
+    this.resetExpires = now + cfg.CODE_MINUTES * 60_000L;
+    this.resetAttempts = 5;
+    this.resetPending = true;
+    String code = this.resetCode;
+    String nickname = this.playerInfo.getNickname();
+    CompletableFuture.runAsync(() -> {
+      try {
+        mailer.sendResetCode(email, nickname, code);
+        Msg.send(this.proxyPlayer, Msg.forVersion(this.proxyPlayer.getProtocolVersion(),
+            LimboAuth.getSerializer().deserialize(MessageFormat.format(Settings.IMP.MAIN.STRINGS.FORGOT_SENT, Mailer.mask(email)))));
+      } catch (Throwable t) {
+        LimboAuth.getLogger().error("Unable to send the password reset e-mail for {}", nickname, t);
+        this.resetPending = false;
+        this.resetCode = null;
+        this.error(forgotFailed);
+        this.openDialog();
+      }
+    });
+  }
+
+  private void processReset(String code, String newPassword) {
+    if (!this.resetPending || this.resetCode == null) {
+      this.error(resetNotRequested);
+      return;
+    }
+
+    if (System.currentTimeMillis() > this.resetExpires || --this.resetAttempts < 0) {
+      this.resetPending = false;
+      this.resetCode = null;
+      this.error(resetWrongCode);
+      return;
+    }
+
+    if (!java.security.MessageDigest.isEqual(this.resetCode.getBytes(StandardCharsets.UTF_8), code.trim().getBytes(StandardCharsets.UTF_8))) {
+      this.error(resetWrongCode);
+      this.checkBruteforceAttempts();
+      return;
+    }
+
+    if (!this.checkPasswordLength(newPassword) || !this.checkPasswordStrength(newPassword)) {
+      return;
+    }
+
+    try {
+      this.playerInfo.setPassword(newPassword);
+      this.playerDao.update(this.playerInfo);
+    } catch (SQLException e) {
+      Msg.kick(this.proxyPlayer, databaseErrorKick);
+      throw new SQLRuntimeException(e);
+    }
+
+    this.plugin.removePlayerFromCacheLowercased(this.playerInfo.getLowercaseNickname());
+    this.resetPending = false;
+    this.resetCode = null;
+    this.saveTempPassword(newPassword);
+    Msg.send(this.proxyPlayer, resetSuccessful);
+    if (this.playerInfo.getTotpToken().isEmpty()) {
+      this.finishLogin();
+    } else {
+      this.totpState = true;
+      this.lastError = null;
+      this.sendMessage(true);
+    }
+  }
+
   private void openDialog() {
     if (this.completed || !this.dialogMode || !this.proxyPlayer.isActive()) {
       return;
@@ -328,6 +451,12 @@ public class AuthSessionHandler implements LimboSessionHandler {
       spec.passwordLabel = serializer.deserialize(strings.DIALOG_PASSWORD_LABEL);
       spec.repeatLabel = serializer.deserialize(strings.DIALOG_REPEAT_PASSWORD_LABEL);
       spec.codeLabel = serializer.deserialize(strings.DIALOG_TOTP_LABEL);
+      spec.emailLabel = serializer.deserialize(strings.DIALOG_EMAIL_LABEL);
+      spec.forgotButton = serializer.deserialize(strings.DIALOG_FORGOT_BUTTON);
+      spec.backButton = serializer.deserialize(strings.DIALOG_BACK_BUTTON);
+      spec.newPasswordLabel = serializer.deserialize(strings.DIALOG_NEW_PASSWORD_LABEL);
+      spec.repeat = Settings.IMP.MAIN.REGISTER_NEED_REPEAT_PASSWORD;
+      spec.forgotAvailable = this.plugin.getMailer().isEnabled();
       spec.quitButton = serializer.deserialize(strings.DIALOG_QUIT_BUTTON);
       spec.maxPasswordLength = Math.min(71, Settings.IMP.MAIN.MAX_PASSWORD_LENGTH);
       if (this.lastError != null) {
@@ -340,8 +469,13 @@ public class AuthSessionHandler implements LimboSessionHandler {
         spec.title = serializer.deserialize(strings.DIALOG_TOTP_TITLE);
         spec.body = serializer.deserialize(strings.DIALOG_TOTP_BODY);
         spec.submitButton = serializer.deserialize(strings.DIALOG_TOTP_BUTTON);
+      } else if (this.resetPending) {
+        spec.mode = AuthDialogs.Mode.RESET;
+        spec.title = serializer.deserialize(strings.DIALOG_RESET_TITLE);
+        spec.body = serializer.deserialize(MessageFormat.format(strings.DIALOG_RESET_BODY, Mailer.mask(this.playerInfo.getEmail())));
+        spec.submitButton = serializer.deserialize(strings.DIALOG_RESET_BUTTON);
       } else if (this.playerInfo == null) {
-        spec.mode = Settings.IMP.MAIN.REGISTER_NEED_REPEAT_PASSWORD ? AuthDialogs.Mode.REGISTER_REPEAT : AuthDialogs.Mode.REGISTER;
+        spec.mode = AuthDialogs.Mode.REGISTER;
         spec.title = serializer.deserialize(strings.DIALOG_REGISTER_TITLE);
         spec.body = serializer.deserialize(strings.DIALOG_REGISTER_BODY);
         spec.submitButton = serializer.deserialize(strings.DIALOG_REGISTER_BUTTON);
@@ -375,6 +509,20 @@ public class AuthSessionHandler implements LimboSessionHandler {
       return;
     }
 
+    if (AuthDialogs.BACK_ID.equals(packet.getId())) {
+      this.resetPending = false;
+      this.openDialog();
+      return;
+    }
+
+    if (AuthDialogs.FORGOT_ID.equals(packet.getId())) {
+      if (this.playerInfo != null && !this.totpState) {
+        this.processForgot();
+      }
+      this.openDialog();
+      return;
+    }
+
     if (!AuthDialogs.SUBMIT_ID.equals(packet.getId())) {
       return;
     }
@@ -383,13 +531,15 @@ public class AuthSessionHandler implements LimboSessionHandler {
       this.error(ratelimited);
     } else if (this.totpState) {
       this.processTotp(packet.getString(AuthDialogs.CODE_KEY).trim());
+    } else if (this.resetPending && this.playerInfo != null) {
+      this.processReset(packet.getString(AuthDialogs.CODE_KEY), packet.getString(AuthDialogs.PASSWORD_KEY));
     } else if (this.playerInfo == null) {
       String password = packet.getString(AuthDialogs.PASSWORD_KEY);
       String repeat = Settings.IMP.MAIN.REGISTER_NEED_REPEAT_PASSWORD ? packet.getString(AuthDialogs.REPEAT_KEY) : null;
       if (password.isEmpty() || password.chars().anyMatch(Character::isWhitespace)) {
         this.error(registerPasswordTooShort);
       } else {
-        this.processRegister(password, repeat);
+        this.processRegister(password, repeat, packet.getString(AuthDialogs.EMAIL_KEY));
       }
     } else {
       this.processLogin(packet.getString(AuthDialogs.PASSWORD_KEY));
@@ -502,22 +652,14 @@ public class AuthSessionHandler implements LimboSessionHandler {
     }
   }
 
-  private boolean checkArgsLength(int argsLength) {
-    if (this.playerInfo == null && Settings.IMP.MAIN.REGISTER_NEED_REPEAT_PASSWORD) {
-      return argsLength == 3;
-    } else {
-      return argsLength == 2;
-    }
-  }
-
   private boolean checkPasswordLength(String password) {
     // BCrypt works with bytes, so non-ASCII characters count more than once.
     int length = password.getBytes(StandardCharsets.UTF_8).length;
     if (length > Math.min(71, Settings.IMP.MAIN.MAX_PASSWORD_LENGTH)) {
-      Msg.send(this.proxyPlayer, registerPasswordTooLong);
+      this.error(registerPasswordTooLong);
       return false;
     } else if (password.length() < Settings.IMP.MAIN.MIN_PASSWORD_LENGTH) {
-      Msg.send(this.proxyPlayer, registerPasswordTooShort);
+      this.error(registerPasswordTooShort);
       return false;
     } else {
       return true;
@@ -526,7 +668,7 @@ public class AuthSessionHandler implements LimboSessionHandler {
 
   private boolean checkPasswordStrength(String password) {
     if (Settings.IMP.MAIN.CHECK_PASSWORD_STRENGTH && this.plugin.getUnsafePasswords().contains(password)) {
-      Msg.send(this.proxyPlayer, registerPasswordUnsafe);
+      this.error(registerPasswordUnsafe);
       return false;
     } else {
       return true;
@@ -601,6 +743,15 @@ public class AuthSessionHandler implements LimboSessionHandler {
       loginWrongPassword[i] = serializer.deserialize(MessageFormat.format(Settings.IMP.MAIN.STRINGS.LOGIN_WRONG_PASSWORD, i + 1));
     }
     loginWrongPasswordKick = serializer.deserialize(Settings.IMP.MAIN.STRINGS.LOGIN_WRONG_PASSWORD_KICK);
+    emailInvalid = serializer.deserialize(Settings.IMP.MAIN.STRINGS.EMAIL_INVALID);
+    forgotDisabled = serializer.deserialize(Settings.IMP.MAIN.STRINGS.FORGOT_DISABLED);
+    forgotNoEmail = serializer.deserialize(Settings.IMP.MAIN.STRINGS.FORGOT_NO_EMAIL);
+    forgotFailed = serializer.deserialize(Settings.IMP.MAIN.STRINGS.FORGOT_FAILED);
+    forgotCooldown = serializer.deserialize(Settings.IMP.MAIN.STRINGS.FORGOT_COOLDOWN);
+    resetUsage = serializer.deserialize(Settings.IMP.MAIN.STRINGS.RESET_USAGE);
+    resetWrongCode = serializer.deserialize(Settings.IMP.MAIN.STRINGS.RESET_WRONG_CODE);
+    resetNotRequested = serializer.deserialize(Settings.IMP.MAIN.STRINGS.RESET_NOT_REQUESTED);
+    resetSuccessful = serializer.deserialize(Settings.IMP.MAIN.STRINGS.RESET_SUCCESSFUL);
     totp = serializer.deserialize(Settings.IMP.MAIN.STRINGS.TOTP);
     totpWrong = serializer.deserialize(Settings.IMP.MAIN.STRINGS.TOTP_WRONG);
     dialogQuitKick = serializer.deserialize(Settings.IMP.MAIN.STRINGS.DIALOG_QUIT_KICK);
@@ -713,7 +864,9 @@ public class AuthSessionHandler implements LimboSessionHandler {
     INVALID,
     REGISTER,
     LOGIN,
-    TOTP;
+    TOTP,
+    FORGOT,
+    RESET;
 
     static Command parse(String command) {
       if (Settings.IMP.MAIN.REGISTER_COMMAND.contains(command)) {
@@ -722,6 +875,10 @@ public class AuthSessionHandler implements LimboSessionHandler {
         return Command.LOGIN;
       } else if (Settings.IMP.MAIN.TOTP_COMMAND.contains(command)) {
         return Command.TOTP;
+      } else if (Settings.IMP.MAIN.FORGOT_COMMAND.contains(command)) {
+        return Command.FORGOT;
+      } else if (Settings.IMP.MAIN.RESET_COMMAND.contains(command)) {
+        return Command.RESET;
       } else {
         return Command.INVALID;
       }

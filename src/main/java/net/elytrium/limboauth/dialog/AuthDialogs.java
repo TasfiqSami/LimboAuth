@@ -11,14 +11,17 @@ import net.kyori.adventure.text.Component;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /**
- * Builds the login, register and 2FA dialogs as {@code minecraft:confirmation} dialogs with text inputs.
+ * Builds the login, register and 2FA dialogs as {@code minecraft:multi_action} dialogs with text inputs.
  */
 public final class AuthDialogs {
 
   public static final String SUBMIT_ID = "limboauth:submit";
   public static final String QUIT_ID = "limboauth:quit";
+  public static final String FORGOT_ID = "limboauth:forgot";
+  public static final String BACK_ID = "limboauth:back";
   public static final String PASSWORD_KEY = "password";
   public static final String REPEAT_KEY = "repeat";
+  public static final String EMAIL_KEY = "email";
   public static final String CODE_KEY = "code";
 
   private AuthDialogs() {
@@ -35,18 +38,24 @@ public final class AuthDialogs {
     public Component error;
     public Component passwordLabel;
     public Component repeatLabel;
+    public Component emailLabel;
     public Component codeLabel;
+    public Component newPasswordLabel;
     public Component submitButton;
+    public Component forgotButton;
+    public Component backButton;
     public Component quitButton;
     public Mode mode;
+    public boolean repeat;
+    public boolean forgotAvailable;
     public int maxPasswordLength = 71;
   }
 
   public enum Mode {
     REGISTER,
-    REGISTER_REPEAT,
     LOGIN,
-    TOTP
+    TOTP,
+    RESET
   }
 
   public static CompoundBinaryTag build(ProtocolVersion version, Spec spec) {
@@ -57,16 +66,26 @@ public final class AuthDialogs {
     body.add(plainMessage(version, spec.body, 300));
 
     ListBinaryTag.Builder<CompoundBinaryTag> inputs = ListBinaryTag.builder(BinaryTagTypes.COMPOUND);
+    ListBinaryTag.Builder<CompoundBinaryTag> actions = ListBinaryTag.builder(BinaryTagTypes.COMPOUND);
+    actions.add(button(version, spec.submitButton, SUBMIT_ID));
     switch (spec.mode) {
       case REGISTER:
         inputs.add(textInput(version, PASSWORD_KEY, spec.passwordLabel, spec.maxPasswordLength));
-        break;
-      case REGISTER_REPEAT:
-        inputs.add(textInput(version, PASSWORD_KEY, spec.passwordLabel, spec.maxPasswordLength));
-        inputs.add(textInput(version, REPEAT_KEY, spec.repeatLabel, spec.maxPasswordLength));
+        if (spec.repeat) {
+          inputs.add(textInput(version, REPEAT_KEY, spec.repeatLabel, spec.maxPasswordLength));
+        }
+        inputs.add(textInput(version, EMAIL_KEY, spec.emailLabel, 254));
         break;
       case LOGIN:
         inputs.add(textInput(version, PASSWORD_KEY, spec.passwordLabel, spec.maxPasswordLength));
+        if (spec.forgotAvailable) {
+          actions.add(button(version, spec.forgotButton, FORGOT_ID));
+        }
+        break;
+      case RESET:
+        inputs.add(textInput(version, CODE_KEY, spec.codeLabel, 8));
+        inputs.add(textInput(version, PASSWORD_KEY, spec.newPasswordLabel, spec.maxPasswordLength));
+        actions.add(button(version, spec.backButton, BACK_ID));
         break;
       case TOTP:
       default:
@@ -80,9 +99,10 @@ public final class AuthDialogs {
         .putString("after_action", "wait_for_response")
         .put("body", body.build())
         .put("inputs", inputs.build())
-        .put("yes", button(version, spec.submitButton, SUBMIT_ID))
-        .put("no", button(version, spec.quitButton, QUIT_ID))
-        .putString("type", "minecraft:confirmation")
+        .put("actions", actions.build())
+        .put("exit_action", button(version, spec.quitButton, QUIT_ID))
+        .putInt("columns", 1)
+        .putString("type", "minecraft:multi_action")
         .build();
   }
 
@@ -112,7 +132,7 @@ public final class AuthDialogs {
   private static CompoundBinaryTag button(ProtocolVersion version, Component label, String id) {
     return CompoundBinaryTag.builder()
         .put("label", component(version, label))
-        .putInt("width", 120)
+        .putInt("width", 250)
         .put("action", CompoundBinaryTag.builder()
             .putString("type", "minecraft:dynamic/custom")
             .putString("id", id)

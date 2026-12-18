@@ -189,6 +189,7 @@ public class LimboAuth {
   private Dao<RegisteredPlayer, String> playerDao;
   private Pattern nicknameValidationPattern;
   private Limbo authServer;
+  private net.elytrium.limboauth.mail.Mailer mailer;
 
   @Inject
   public LimboAuth(Logger logger, ProxyServer server, Metrics.Factory metricsFactory, @DataDirectory Path dataDirectory) {
@@ -363,6 +364,9 @@ public class LimboAuth {
       throw new SQLRuntimeException(e);
     }
 
+    this.mailer = new net.elytrium.limboauth.mail.Mailer(this.dataDirectory);
+    this.mailer.ensureTemplates();
+
     CommandManager manager = this.server.getCommandManager();
     manager.unregister("unregister");
     manager.unregister("forceregister");
@@ -373,6 +377,7 @@ public class LimboAuth {
     manager.unregister("forcechangepassword");
     manager.unregister("destroysession");
     manager.unregister("2fa");
+    manager.unregister("email");
     manager.unregister("limboauth");
 
     manager.register("unregister", new UnregisterCommand(this, this.playerDao), "unreg");
@@ -382,6 +387,7 @@ public class LimboAuth {
     manager.register("forceunregister", new ForceUnregisterCommand(this, this.server, this.playerDao), "forceunreg");
     manager.register("changepassword", new ChangePasswordCommand(this, this.playerDao), "changepass", "cp");
     manager.register("forcechangepassword", new ForceChangePasswordCommand(this, this.server, this.playerDao), "forcechangepass", "fcp");
+    manager.register("email", new net.elytrium.limboauth.command.EmailCommand(this.playerDao), "setemail");
     manager.register("destroysession", new DestroySessionCommand(this), "logout");
     if (Settings.IMP.MAIN.ENABLE_TOTP) {
       manager.register("2fa", new TotpCommand(this.playerDao), "totp");
@@ -420,6 +426,8 @@ public class LimboAuth {
         .registerCommand(new LimboCommandMeta(this.filterCommands(Settings.IMP.MAIN.LOGIN_COMMAND)));
 
     DialogProtocol.register(this.authServer);
+    this.authServer.registerCommand(new LimboCommandMeta(this.filterCommands(Settings.IMP.MAIN.FORGOT_COMMAND)));
+    this.authServer.registerCommand(new LimboCommandMeta(this.filterCommands(Settings.IMP.MAIN.RESET_COMMAND)));
 
     if (Settings.IMP.MAIN.ENABLE_TOTP) {
       this.authServer.registerCommand(new LimboCommandMeta(this.filterCommands(Settings.IMP.MAIN.TOTP_COMMAND)));
@@ -987,6 +995,10 @@ public class LimboAuth {
 
   public static Serializer getSerializer() {
     return SERIALIZER;
+  }
+
+  public net.elytrium.limboauth.mail.Mailer getMailer() {
+    return this.mailer;
   }
 
   public static Logger getLogger() {
