@@ -3,6 +3,8 @@ name: Release
 on:
   release:
     types: [published]
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
 
 permissions:
   contents: write
@@ -10,7 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    if: ${{ github.event.release.tag_name != 'dev-build' && github.event.release.tag_name != 'ci-log' }}
+    if: ${{ github.event_name == 'push' || (github.event.release.tag_name != 'dev-build' && github.event.release.tag_name != 'ci-log') }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4.2.2
@@ -32,4 +34,7 @@ jobs:
       - name: Upload the jar to the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.event.release.tag_name }}" build/libs/limboauth-*.jar --clobber
+        run: |
+          TAG="${{ github.event.release.tag_name || github.ref_name }}"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "LimboAuth $TAG" --notes-file RELEASE_NOTES.md
+          gh release upload "$TAG" build/libs/limboauth-*.jar --clobber
