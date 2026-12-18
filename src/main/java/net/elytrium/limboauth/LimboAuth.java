@@ -428,6 +428,7 @@ public class LimboAuth {
     DialogProtocol.register(this.authServer);
     this.authServer.registerCommand(new LimboCommandMeta(this.filterCommands(Settings.IMP.MAIN.FORGOT_COMMAND)));
     this.authServer.registerCommand(new LimboCommandMeta(this.filterCommands(Settings.IMP.MAIN.RESET_COMMAND)));
+    this.authServer.registerCommand(new LimboCommandMeta(this.filterCommands(Settings.IMP.MAIN.VERIFY_COMMAND)));
 
     if (Settings.IMP.MAIN.ENABLE_TOTP) {
       this.authServer.registerCommand(new LimboCommandMeta(this.filterCommands(Settings.IMP.MAIN.TOTP_COMMAND)));

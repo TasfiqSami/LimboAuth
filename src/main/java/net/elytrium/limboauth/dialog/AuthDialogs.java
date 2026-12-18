@@ -19,6 +19,8 @@ public final class AuthDialogs {
   public static final String QUIT_ID = "limboauth:quit";
   public static final String FORGOT_ID = "limboauth:forgot";
   public static final String BACK_ID = "limboauth:back";
+  public static final String RESEND_ID = "limboauth:resend";
+  public static final String SKIP_ID = "limboauth:skip";
   public static final String PASSWORD_KEY = "password";
   public static final String REPEAT_KEY = "repeat";
   public static final String EMAIL_KEY = "email";
@@ -44,6 +46,9 @@ public final class AuthDialogs {
     public Component submitButton;
     public Component forgotButton;
     public Component backButton;
+    public Component resendButton;
+    public Component skipButton;
+    public boolean skipAvailable;
     public Component quitButton;
     public Mode mode;
     public boolean repeat;
@@ -55,7 +60,9 @@ public final class AuthDialogs {
     REGISTER,
     LOGIN,
     TOTP,
-    RESET
+    VERIFY,
+    RESET_CODE,
+    RESET_PASSWORD
   }
 
   public static CompoundBinaryTag build(ProtocolVersion version, Spec spec) {
@@ -82,10 +89,23 @@ public final class AuthDialogs {
           actions.add(button(version, spec.forgotButton, FORGOT_ID));
         }
         break;
-      case RESET:
+      case RESET_CODE:
         inputs.add(textInput(version, CODE_KEY, spec.codeLabel, 8));
-        inputs.add(textInput(version, PASSWORD_KEY, spec.newPasswordLabel, spec.maxPasswordLength));
         actions.add(button(version, spec.backButton, BACK_ID));
+        break;
+      case RESET_PASSWORD:
+        inputs.add(textInput(version, PASSWORD_KEY, spec.newPasswordLabel, spec.maxPasswordLength));
+        if (spec.repeat) {
+          inputs.add(textInput(version, REPEAT_KEY, spec.repeatLabel, spec.maxPasswordLength));
+        }
+        actions.add(button(version, spec.backButton, BACK_ID));
+        break;
+      case VERIFY:
+        inputs.add(textInput(version, CODE_KEY, spec.codeLabel, 8));
+        actions.add(button(version, spec.resendButton, RESEND_ID));
+        if (spec.skipAvailable) {
+          actions.add(button(version, spec.skipButton, SKIP_ID));
+        }
         break;
       case TOTP:
       default:

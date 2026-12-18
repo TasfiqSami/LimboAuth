@@ -246,6 +246,7 @@ public class Settings extends YamlConfig {
     public List<String> TOTP_COMMAND = List.of("/2fa", "/totp");
     public List<String> FORGOT_COMMAND = List.of("/forgot", "/forgotpassword");
     public List<String> RESET_COMMAND = List.of("/reset", "/resetpassword");
+    public List<String> VERIFY_COMMAND = List.of("/mailverify", "/verifymail");
 
     @Comment("New players will be kicked with registrations-disabled-kick message")
     public boolean DISABLE_REGISTRATIONS = false;
@@ -316,6 +317,14 @@ public class Settings extends YamlConfig {
       public int RESEND_COOLDOWN_SECONDS = 60;
       public String RESET_SUBJECT = "Your password reset code";
       public String RESET_TEMPLATE = "mail/reset.html";
+      @Comment({
+          "E-mail verification: players with an unverified e-mail get a code and the verification screen every time they join.",
+          "When verification-required is false, they can skip it with the Later button until they verify."
+      })
+      public boolean VERIFICATION_ENABLED = true;
+      public boolean VERIFICATION_REQUIRED = false;
+      public String VERIFY_SUBJECT = "Verify your e-mail address";
+      public String VERIFY_TEMPLATE = "mail/verify.html";
     }
 
     @Create
@@ -545,24 +554,46 @@ public class Settings extends YamlConfig {
       public String EMAIL_INVALID = "{PRFX} <sprite:items:item/name_tag> <#FB7185>That e-mail address is not valid.</#FB7185>";
       public String EMAIL_SET_SUCCESSFUL = "{PRFX} <sprite:items:item/name_tag> <#4ADE80>Your e-mail was saved: <#FDE68A>{0}</#FDE68A></#4ADE80>";
       public String EMAIL_USAGE = "{PRFX} <sprite:items:item/writable_book> <#94A3B8>Usage:</#94A3B8> <#FDE68A>/email [address]</#FDE68A>";
-      public String FORGOT_SENT = "{PRFX} <sprite:items:item/paper> <#4ADE80>We sent a reset code to <#FDE68A>{0}</#FDE68A><#4ADE80>. Enter it with </#4ADE80><#FDE68A>/reset [code] [new password]</#FDE68A><#4ADE80>.</#4ADE80></#4ADE80>";
+      public String FORGOT_SENT = "{PRFX} <sprite:items:item/paper> <#4ADE80>We sent a reset code to <#FDE68A>{0}</#FDE68A><#4ADE80>. Enter it with </#4ADE80><#FDE68A>/reset [code]</#FDE68A><#4ADE80>.</#4ADE80></#4ADE80>";
       public String FORGOT_NO_EMAIL = "{PRFX} <sprite:items:item/name_tag> <#FB7185>No e-mail is saved for this account.</#FB7185>{NL}   <#94A3B8>Need help? </#94A3B8><click:open_url:https://discord.syxlorpvp.club><u><#22D3EE>discord.syxlorpvp.club</#22D3EE></u></click>";
       public String FORGOT_DISABLED = "{PRFX} <sprite:items:item/name_tag> <#FB7185>Password recovery by e-mail is not available right now.</#FB7185>{NL}   <#94A3B8>Need help? </#94A3B8><click:open_url:https://discord.syxlorpvp.club><u><#22D3EE>discord.syxlorpvp.club</#22D3EE></u></click>";
       public String FORGOT_FAILED = "{PRFX} <sprite:items:item/redstone> <#FB7185>We could not send the e-mail, please try again later.</#FB7185>{NL}   <#94A3B8>Need help? </#94A3B8><click:open_url:https://discord.syxlorpvp.club><u><#22D3EE>discord.syxlorpvp.club</#22D3EE></u></click>";
       public String FORGOT_COOLDOWN = "{PRFX} <sprite:items:item/glowstone_dust> <#FB7185>Please wait a bit before asking for another code.</#FB7185>";
-      public String RESET_USAGE = "{PRFX} <sprite:items:item/writable_book> <#94A3B8>Usage:</#94A3B8> <#FDE68A>/reset [code] [new password]</#FDE68A>";
+      public String RESET_USAGE = "{PRFX} <sprite:items:item/writable_book> <#94A3B8>Usage:</#94A3B8> <#FDE68A>/reset [code]</#FDE68A><#94A3B8> then </#94A3B8><#FDE68A>/reset [new password]</#FDE68A>";
       public String RESET_WRONG_CODE = "{PRFX} <sprite:items:item/redstone> <#FB7185>That code is wrong or has expired.</#FB7185>";
       public String RESET_NOT_REQUESTED = "{PRFX} <sprite:items:item/paper> <#FB7185>Request a code first with <#FDE68A>/forgot</#FDE68A><#FB7185>.</#FB7185></#FB7185>";
       public String RESET_SUCCESSFUL = "{PRFX} <sprite:items:item/emerald> <#4ADE80>Your password was changed!</#4ADE80>";
       public String DIALOG_EMAIL_LABEL = "<sprite:items:item/name_tag> <#C4B5FD>E-mail (for password recovery)</#C4B5FD>";
       public String DIALOG_FORGOT_BUTTON = "<sprite:items:item/paper> <#FBBF24>Forgot password</#FBBF24>";
       public String DIALOG_RESET_TITLE = "<sprite:items:item/paper> <gradient:#8B5CF6:#22D3EE><b>Reset your password</b></gradient>";
-      public String DIALOG_RESET_BODY = "<#E2E8F0>We sent a code to </#E2E8F0><#FDE68A>{0}</#FDE68A><#E2E8F0>. Enter it and choose a new password.</#E2E8F0>{NL}<#94A3B8>Need help? </#94A3B8><click:open_url:https://discord.syxlorpvp.club><u><#22D3EE>discord.syxlorpvp.club</#22D3EE></u></click>";
+      public String DIALOG_RESET_BODY = "<#E2E8F0>We sent a code to </#E2E8F0><#FDE68A>{0}</#FDE68A><#E2E8F0>. Enter it below and press Verify.</#E2E8F0>{NL}<#94A3B8>Need help? </#94A3B8><click:open_url:https://discord.syxlorpvp.club><u><#22D3EE>discord.syxlorpvp.club</#22D3EE></u></click>";
       public String DIALOG_CODE_LABEL = "<sprite:items:item/paper> <#C4B5FD>Reset code</#C4B5FD>";
       public String DIALOG_NEW_PASSWORD_LABEL = "<sprite:items:item/iron_door> <#C4B5FD>New password</#C4B5FD>";
-      public String DIALOG_RESET_BUTTON = "<sprite:items:item/emerald> <#4ADE80><b>Change password</b></#4ADE80>";
+      public String DIALOG_RESET_BUTTON = "<sprite:items:item/emerald> <#4ADE80><b>Verify</b></#4ADE80>";
       public String DIALOG_BACK_BUTTON = "<sprite:items:item/barrier> <#FBBF24>Back</#FBBF24>";
       public String DIALOG_SUPPORT = "<#94A3B8>Need help? </#94A3B8><click:open_url:https://discord.syxlorpvp.club><u><#22D3EE>discord.syxlorpvp.club</#22D3EE></u></click>";
+
+      public String RESET_CODE_ACCEPTED = "{PRFX} <sprite:items:item/emerald> <#4ADE80>Code accepted! Now choose a new password with <#FDE68A>/reset [new password]</#FDE68A><#4ADE80>.</#4ADE80></#4ADE80>";
+      public String VERIFY_USAGE = "{PRFX} <sprite:items:item/writable_book> <#94A3B8>Usage:</#94A3B8> <#FDE68A>/mailverify [code]</#FDE68A>";
+      public String VERIFY_PROMPT = "{PRFX} <sprite:items:item/name_tag> <#7DD3FC>Please verify your e-mail. We sent a code to <#FDE68A>{0}</#FDE68A><#7DD3FC>, enter it with </#7DD3FC><#FDE68A>/mailverify [code]</#FDE68A><#7DD3FC>.</#7DD3FC></#7DD3FC>";
+      public String VERIFY_TITLE = "<sprite:items:item/name_tag> <#A78BFA><b>Verify your e-mail</b></#A78BFA>";
+      public String VERIFY_SUBTITLE = "<#7DD3FC>Use </#7DD3FC><#FDE68A>/mailverify [code]</#FDE68A>";
+      public String VERIFY_SENT = "{PRFX} <sprite:items:item/paper> <#4ADE80>We sent a verification code to <#FDE68A>{0}</#FDE68A><#4ADE80>.</#4ADE80></#4ADE80>";
+      public String VERIFY_FAILED = "{PRFX} <sprite:items:item/redstone> <#FB7185>We could not send the verification e-mail, press Resend to try again.</#FB7185>{NL}   <#94A3B8>Need help? </#94A3B8><click:open_url:https://discord.syxlorpvp.club><u><#22D3EE>discord.syxlorpvp.club</#22D3EE></u></click>";
+      public String VERIFY_WRONG = "{PRFX} <sprite:items:item/redstone> <#FB7185>That verification code is wrong.</#FB7185>";
+      public String VERIFY_EXPIRED = "{PRFX} <sprite:items:item/glowstone_dust> <#FB7185>That code has expired, press Resend to get a new one.</#FB7185>";
+      public String VERIFY_NOT_PENDING = "{PRFX} <sprite:items:item/paper> <#FB7185>There is nothing to verify right now.</#FB7185>";
+      public String VERIFY_SUCCESSFUL = "{PRFX} <sprite:items:item/emerald> <#4ADE80>Your e-mail is verified!</#4ADE80>";
+      public String VERIFY_REQUIRED = "{PRFX} <sprite:items:item/barrier> <#FB7185>You must verify your e-mail before you can play.</#FB7185>";
+      public String VERIFY_SKIPPED = "{PRFX} <sprite:items:item/glowstone_dust> <#FBBF24>E-mail not verified yet, we will ask again next time you join.</#FBBF24>";
+      public String DIALOG_VERIFY_TITLE = "<sprite:items:item/name_tag> <gradient:#8B5CF6:#22D3EE><b>Verify your e-mail</b></gradient>";
+      public String DIALOG_VERIFY_BODY = "<#E2E8F0>We sent a code to </#E2E8F0><#FDE68A>{0}</#FDE68A><#E2E8F0>. Enter it below and press Verify.</#E2E8F0>{NL}<#94A3B8>Need help? </#94A3B8><click:open_url:https://discord.syxlorpvp.club><u><#22D3EE>discord.syxlorpvp.club</#22D3EE></u></click>";
+      public String DIALOG_VERIFY_BUTTON = "<sprite:items:item/emerald> <#4ADE80><b>Verify</b></#4ADE80>";
+      public String DIALOG_RESEND_BUTTON = "<sprite:items:item/paper> <#7DD3FC>Resend code</#7DD3FC>";
+      public String DIALOG_SKIP_BUTTON = "<sprite:items:item/glowstone_dust> <#FBBF24>Later</#FBBF24>";
+      public String DIALOG_RESET_PASSWORD_TITLE = "<sprite:items:item/iron_door> <gradient:#8B5CF6:#22D3EE><b>Choose a new password</b></gradient>";
+      public String DIALOG_RESET_PASSWORD_BODY = "<#E2E8F0>Your code is correct. Pick a new password for your account.</#E2E8F0>";
+      public String DIALOG_RESET_PASSWORD_BUTTON = "<sprite:items:item/emerald> <#4ADE80><b>Change password</b></#4ADE80>";
 
       @Comment("Dialog (GUI) texts, shown to Minecraft 1.21.6+ clients when use-dialogs is enabled. Older clients use the chat commands.")
       public String DIALOG_REGISTER_TITLE = "<sprite:items:item/writable_book> <gradient:#8B5CF6:#22D3EE><b>Create your account</b></gradient>";

@@ -55,11 +55,16 @@ public final class Mailer {
    * Creates the editable template files if they do not exist yet.
    */
   public void ensureTemplates() {
+    this.ensureTemplate(Settings.IMP.MAIN.EMAIL.RESET_TEMPLATE, "/mail/reset.html");
+    this.ensureTemplate(Settings.IMP.MAIN.EMAIL.VERIFY_TEMPLATE, "/mail/verify.html");
+  }
+
+  private void ensureTemplate(String file, String resource) {
     try {
-      Path target = this.dataDirectory.resolve(Settings.IMP.MAIN.EMAIL.RESET_TEMPLATE);
+      Path target = this.dataDirectory.resolve(file);
       if (!Files.exists(target)) {
         Files.createDirectories(target.getParent());
-        try (InputStream in = Mailer.class.getResourceAsStream("/mail/reset.html")) {
+        try (InputStream in = Mailer.class.getResourceAsStream(resource)) {
           if (in != null) {
             Files.write(target, in.readAllBytes());
           }
@@ -72,29 +77,42 @@ public final class Mailer {
 
   public void sendResetCode(String to, String player, String code) throws IOException {
     Settings.MAIN.EMAIL cfg = Settings.IMP.MAIN.EMAIL;
+    this.sendCode(to, player, code, cfg.RESET_TEMPLATE, "/mail/reset.html", cfg.RESET_SUBJECT,
+        "Your " + cfg.SERVER_NAME + " password reset code is: ");
+  }
+
+  public void sendVerifyCode(String to, String player, String code) throws IOException {
+    Settings.MAIN.EMAIL cfg = Settings.IMP.MAIN.EMAIL;
+    this.sendCode(to, player, code, cfg.VERIFY_TEMPLATE, "/mail/verify.html", cfg.VERIFY_SUBJECT,
+        "Your " + cfg.SERVER_NAME + " e-mail verification code is: ");
+  }
+
+  private void sendCode(String to, String player, String code, String templateFile, String resource, String subject, String textIntro)
+      throws IOException {
+    Settings.MAIN.EMAIL cfg = Settings.IMP.MAIN.EMAIL;
     if (!isValidAddress(to)) {
       throw new IOException("Invalid recipient");
     }
 
-    String html = this.loadTemplate();
+    String html = this.loadTemplate(templateFile, resource);
     html = html.replace("{PLAYER}", escape(player))
         .replace("{CODE}", escape(code))
         .replace("{MINUTES}", String.valueOf(cfg.CODE_MINUTES))
         .replace("{SERVER}", escape(cfg.SERVER_NAME))
         .replace("{SUPPORT_URL}", escape(cfg.SUPPORT_URL));
-    String text = "Hi " + player + ",\n\nYour " + cfg.SERVER_NAME + " password reset code is: " + code
+    String text = "Hi " + player + ",\n\n" + textIntro + code
         + "\nIt is valid for " + cfg.CODE_MINUTES + " minutes. If you did not ask for it, ignore this e-mail.\n\nSupport: " + cfg.SUPPORT_URL + "\n";
 
-    send(cfg, to, cfg.RESET_SUBJECT, html, text);
+    send(cfg, to, subject, html, text);
   }
 
-  private String loadTemplate() throws IOException {
-    Path file = this.dataDirectory.resolve(Settings.IMP.MAIN.EMAIL.RESET_TEMPLATE);
+  private String loadTemplate(String templateFile, String resource) throws IOException {
+    Path file = this.dataDirectory.resolve(templateFile);
     if (Files.exists(file)) {
       return Files.readString(file, StandardCharsets.UTF_8);
     }
 
-    try (InputStream in = Mailer.class.getResourceAsStream("/mail/reset.html")) {
+    try (InputStream in = Mailer.class.getResourceAsStream(resource)) {
       if (in == null) {
         throw new IOException("Missing mail template");
       }

@@ -41,6 +41,7 @@ public class RegisteredPlayer {
   public static final String PREMIUM_UUID_FIELD = "PREMIUMUUID";
   public static final String TOKEN_ISSUED_AT_FIELD = "ISSUEDTIME";
   public static final String EMAIL_FIELD = "EMAIL";
+  public static final String EMAIL_VERIFIED_FIELD = "EMAILVERIFIED";
 
   private static final BCrypt.Hasher HASHER = BCrypt.withDefaults();
 
@@ -76,6 +77,9 @@ public class RegisteredPlayer {
 
   @DatabaseField(columnName = EMAIL_FIELD)
   private String email = "";
+
+  @DatabaseField(columnName = EMAIL_VERIFIED_FIELD)
+  private Boolean emailVerified = Boolean.FALSE;
 
   @DatabaseField(columnName = TOKEN_ISSUED_AT_FIELD)
   private Long tokenIssuedAt = System.currentTimeMillis();
@@ -123,7 +127,20 @@ public class RegisteredPlayer {
     return this.email == null ? "" : this.email;
   }
 
+  public boolean isEmailVerified() {
+    return Boolean.TRUE.equals(this.emailVerified);
+  }
+
+  public RegisteredPlayer setEmailVerified(boolean verified) {
+    this.emailVerified = verified;
+    return this;
+  }
+
   public RegisteredPlayer setEmail(String email) {
+    if (!email.equalsIgnoreCase(this.getEmail())) {
+      this.emailVerified = Boolean.FALSE;
+    }
+
     this.email = email;
     return this;
   }
