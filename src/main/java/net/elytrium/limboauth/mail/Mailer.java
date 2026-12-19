@@ -81,6 +81,10 @@ public final class Mailer {
         "Your " + cfg.SERVER_NAME + " password reset code is: ");
   }
 
+  public void sendTest(String to) throws IOException {
+    this.sendVerifyCode(to, "Test", "000000");
+  }
+
   public void sendVerifyCode(String to, String player, String code) throws IOException {
     Settings.MAIN.EMAIL cfg = Settings.IMP.MAIN.EMAIL;
     this.sendCode(to, player, code, cfg.VERIFY_TEMPLATE, "/mail/verify.html", cfg.VERIFY_SUBJECT,
@@ -147,7 +151,7 @@ public final class Mailer {
       BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
       BufferedWriter out = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
       expect(read(in), 220);
-      command(out, in, "EHLO limboauth", 250);
+      String caps = command(out, in, "EHLO limboauth", 250);
 
       if (security.equals("STARTTLS")) {
         command(out, in, "STARTTLS", 220);
@@ -155,13 +159,19 @@ public final class Mailer {
         ((SSLSocket) socket).startHandshake();
         in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
         out = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
-        command(out, in, "EHLO limboauth", 250);
+        caps = command(out, in, "EHLO limboauth", 250);
       }
 
       if (!cfg.USERNAME.isEmpty()) {
-        command(out, in, "AUTH LOGIN", 334);
-        command(out, in, Base64.getEncoder().encodeToString(cfg.USERNAME.getBytes(StandardCharsets.UTF_8)), 334);
-        command(out, in, Base64.getEncoder().encodeToString(cfg.PASSWORD.getBytes(StandardCharsets.UTF_8)), 235);
+        String upper = caps.toUpperCase(Locale.ROOT);
+        if (upper.contains("AUTH") && !upper.contains("LOGIN") && upper.contains("PLAIN")) {
+          String plain = "\0" + cfg.USERNAME + "\0" + cfg.PASSWORD;
+          command(out, in, "AUTH PLAIN " + Base64.getEncoder().encodeToString(plain.getBytes(StandardCharsets.UTF_8)), 235);
+        } else {
+          command(out, in, "AUTH LOGIN", 334);
+          command(out, in, Base64.getEncoder().encodeToString(cfg.USERNAME.getBytes(StandardCharsets.UTF_8)), 334);
+          command(out, in, Base64.getEncoder().encodeToString(cfg.PASSWORD.getBytes(StandardCharsets.UTF_8)), 235);
+        }
       }
 
       command(out, in, "MAIL FROM:<" + cfg.FROM_ADDRESS + ">", 250);
@@ -193,27 +203,32 @@ public final class Mailer {
     }
   }
 
-  private static void command(BufferedWriter out, BufferedReader in, String line, int expected) throws IOException {
+  private static String command(BufferedWriter out, BufferedReader in, String line, int expected) throws IOException {
     out.write(line + "\r\n");
     out.flush();
-    expect(read(in), expected);
+    String reply = read(in);
+    expect(reply, expected);
+    return reply;
   }
 
   private static String read(BufferedReader in) throws IOException {
+    StringBuilder reply = new StringBuilder();
     String line;
     do {
       line = in.readLine();
       if (line == null) {
         throw new IOException("SMTP connection closed");
       }
+
+      reply.append(line).append('\n');
     } while (line.length() > 3 && line.charAt(3) == '-');
 
-    return line;
+    return reply.toString();
   }
 
   private static void expect(String reply, int code) throws IOException {
     if (!reply.startsWith(String.valueOf(code))) {
-      throw new IOException("Unexpected SMTP reply: " + reply);
+      throw new IOException("Unexpected SMTP reply: " + reply.trim());
     }
   }
 }

@@ -24,6 +24,13 @@ Test server: [``ely.su``](https://hotmc.ru/minecraft-server-203216)
 - Upgrading: delete or regenerate `config.yml` to get the new default messages.
 - **1.2.2:** validates cached database driver JARs and atomically redownloads incomplete or corrupt files before loading them.
 
+### E-mail, verification and alt limiter
+
+- Fill in the `EMAIL` section of `config.yml`, then run `/limboauth testmail [address]` to check the SMTP settings.
+- Players enter an e-mail while registering (`require-email`), verify it with a code (`/mailverify [code]` or the dialog) and can recover a password with `/forgot` and `/reset`.
+- Codes survive reconnects and are rate limited, so rejoining does not send new e-mails. Edit the HTML in `plugins/limboauth/mail/`.
+- `ip-limit-registrations` limits cracked accounts per IP address; premium accounts are unlimited.
+
 ## Runtime dependency
 
 LimboAuth requires the full **LimboAPI Velocity plugin** (plugin ID `limboapi`). Place its plugin JAR in the proxy's `plugins/` directory and use a build compatible with your Velocity version. The API-only library JAR is not a substitute for the plugin JAR.

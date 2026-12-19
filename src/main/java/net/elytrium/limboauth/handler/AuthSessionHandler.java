@@ -146,8 +146,8 @@ public class AuthSessionHandler implements LimboSessionHandler {
   private String tempPassword;
   private boolean tokenReceived;
   private volatile boolean dialogMode;
-  private final CodeChallenge resetChallenge = new CodeChallenge();
-  private final CodeChallenge verifyChallenge = new CodeChallenge();
+  private final CodeChallenge resetChallenge;
+  private final CodeChallenge verifyChallenge;
   private volatile boolean resetPending;
   private volatile boolean resetVerified;
   private volatile boolean verifyState;
@@ -163,6 +163,8 @@ public class AuthSessionHandler implements LimboSessionHandler {
     this.proxyPlayer = proxyPlayer;
     this.plugin = plugin;
     this.playerInfo = playerInfo;
+    this.resetChallenge = plugin.getChallenge("reset", proxyPlayer.getUsername());
+    this.verifyChallenge = plugin.getChallenge("verify", proxyPlayer.getUsername());
   }
 
   @Override
@@ -867,8 +869,6 @@ public class AuthSessionHandler implements LimboSessionHandler {
       this.authMainTask.cancel(true);
     }
 
-    this.resetChallenge.clear();
-    this.verifyChallenge.clear();
     this.afterVerify = null;
     this.proxyPlayer.hideBossBar(this.bossBar);
     this.plugin.removeAuthenticatingPlayer(this.proxyPlayer.getUsername());

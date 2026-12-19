@@ -998,6 +998,19 @@ public class LimboAuth {
     return SERIALIZER;
   }
 
+  private final Map<String, net.elytrium.limboauth.mail.CodeChallenge> challenges = new ConcurrentHashMap<>();
+
+  /**
+   * Returns the code of the player that survives reconnects, so reconnecting does not send a new e-mail.
+   */
+  public net.elytrium.limboauth.mail.CodeChallenge getChallenge(String kind, String nickname) {
+    if (this.challenges.size() > 500) {
+      this.challenges.values().removeIf(challenge -> !challenge.isActive());
+    }
+
+    return this.challenges.computeIfAbsent(kind + ':' + nickname.toLowerCase(Locale.ROOT), key -> new net.elytrium.limboauth.mail.CodeChallenge());
+  }
+
   public net.elytrium.limboauth.mail.Mailer getMailer() {
     return this.mailer;
   }

@@ -413,6 +413,7 @@ public class Settings extends YamlConfig {
       public CommandPermissionState FORCE_UNREGISTER = CommandPermissionState.PERMISSION;
       @Comment("Permission: limboauth.admin.reload")
       public CommandPermissionState RELOAD = CommandPermissionState.PERMISSION;
+      public CommandPermissionState TESTMAIL = CommandPermissionState.PERMISSION;
       @Comment("Permission: limboauth.admin.help")
       public CommandPermissionState HELP = CommandPermissionState.TRUE;
     }
@@ -435,6 +436,10 @@ public class Settings extends YamlConfig {
 
     public static class STRINGS {
 
+      public String TESTMAIL_SENT = "{PRFX} <sprite:items:item/emerald> <#34D399>Test e-mail sent to </#34D399><#FDE68A>{0}</#FDE68A><#34D399>.</#34D399>";
+      public String TESTMAIL_FAILED = "{PRFX} <sprite:items:item/barrier> <#F87171>Could not send the e-mail: </#F87171><#FDE68A>{0}</#FDE68A>";
+      public String TESTMAIL_DISABLED = "{PRFX} <sprite:items:item/barrier> <#F87171>E-mail is disabled. Enable it in the EMAIL section of config.yml.</#F87171>";
+      public String TESTMAIL_USAGE = "{PRFX} <sprite:items:item/writable_book> <#94A3B8>Usage:</#94A3B8> <#F0ABFC>/limboauth testmail [address]</#F0ABFC>";
       public String RELOAD = "{PRFX} <sprite:items:item/emerald> <#34D399>Configuration reloaded.</#34D399>";
       public String ERROR_OCCURRED = "{PRFX} <sprite:items:item/redstone> <#F87171>An internal error occurred. Please try again or contact support.</#F87171>";
       public String RATELIMITED = "{PRFX} <sprite:items:item/glowstone_dust> <#FBBF24>You are doing that too quickly. Please wait a moment.</#FBBF24>";

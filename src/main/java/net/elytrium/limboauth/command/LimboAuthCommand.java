@@ -125,6 +125,25 @@ public class LimboAuthCommand extends RatelimitedCommand {
         (LimboAuthCommand parent, CommandSource source, String[] args) -> {
           parent.plugin.reload();
           Msg.send(source, LimboAuth.getSerializer().deserialize(Settings.IMP.MAIN.STRINGS.RELOAD));
+        }),
+    TESTMAIL("Send a test e-mail to check the SMTP settings.", Settings.IMP.MAIN.COMMAND_PERMISSION_STATE.TESTMAIL,
+        (LimboAuthCommand parent, CommandSource source, String[] args) -> {
+          Settings.MAIN.STRINGS strings = Settings.IMP.MAIN.STRINGS;
+          if (!parent.plugin.getMailer().isEnabled()) {
+            Msg.send(source, LimboAuth.getSerializer().deserialize(strings.TESTMAIL_DISABLED));
+          } else if (args.length != 2 || !net.elytrium.limboauth.mail.Mailer.isValidAddress(args[1])) {
+            Msg.send(source, LimboAuth.getSerializer().deserialize(strings.TESTMAIL_USAGE));
+          } else {
+            java.util.concurrent.CompletableFuture.runAsync(() -> {
+              try {
+                parent.plugin.getMailer().sendTest(args[1]);
+                Msg.send(source, LimboAuth.getSerializer().deserialize(java.text.MessageFormat.format(strings.TESTMAIL_SENT, args[1])));
+              } catch (Exception e) {
+                String reason = String.valueOf(e.getMessage()).replace("{", "(").replace("}", ")");
+                Msg.send(source, LimboAuth.getSerializer().deserialize(java.text.MessageFormat.format(strings.TESTMAIL_FAILED, reason.replace("<", "(").replace("'", ""))));
+              }
+            });
+          }
         });
 
     private final String command;
