@@ -24,23 +24,32 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
+import net.elytrium.limboauth.BuildConstants;
 import net.elytrium.limboauth.Msg;
 import net.elytrium.limboauth.LimboAuth;
 import net.elytrium.limboauth.Settings;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 
 public class LimboAuthCommand extends RatelimitedCommand {
 
+  private static final TextColor BRAND = TextColor.color(0x8B5CF6);
+  private static final TextColor TEXT = TextColor.color(0xE2E8F0);
+  private static final TextColor MUTED = TextColor.color(0x94A3B8);
+  private static final TextColor COMMAND = TextColor.color(0xF0ABFC);
+  private static final TextColor LINK = TextColor.color(0x2DD4BF);
+
   private static final List<Component> HELP_MESSAGE = List.of(
-      Component.text("This server is using LimboAuth and LimboAPI.", NamedTextColor.YELLOW),
-      Component.text("(C) 2021 - 2024 Elytrium", NamedTextColor.YELLOW),
-      Component.text("https://elytrium.net/github/", NamedTextColor.GREEN),
+      Component.text("LimboAuth", BRAND, TextDecoration.BOLD)
+          .append(Component.text(" " + BuildConstants.AUTH_VERSION, MUTED).decoration(TextDecoration.BOLD, false)),
+      Component.text("Secure authorization for your network, built on LimboAPI.", TEXT),
+      Component.text("Support: ", MUTED).append(Component.text("https://discord.syxlorpvp.club", LINK)),
       Component.empty()
   );
 
-  private static final Component AVAILABLE_SUBCOMMANDS_MESSAGE = Component.text("Available subcommands:", NamedTextColor.WHITE);
-  private static final Component NO_AVAILABLE_SUBCOMMANDS_MESSAGE = Component.text("There is no available subcommands for you.", NamedTextColor.WHITE);
+  private static final Component AVAILABLE_SUBCOMMANDS_MESSAGE = Component.text("Available subcommands", TEXT);
+  private static final Component NO_AVAILABLE_SUBCOMMANDS_MESSAGE = Component.text("You do not have access to any subcommands.", MUTED);
 
   private final LimboAuth plugin;
 
@@ -112,7 +121,7 @@ public class LimboAuthCommand extends RatelimitedCommand {
   }
 
   private enum Subcommand {
-    RELOAD("Reload config.", Settings.IMP.MAIN.COMMAND_PERMISSION_STATE.RELOAD,
+    RELOAD("Reload the configuration.", Settings.IMP.MAIN.COMMAND_PERMISSION_STATE.RELOAD,
         (LimboAuthCommand parent, CommandSource source, String[] args) -> {
           parent.plugin.reload();
           Msg.send(source, LimboAuth.getSerializer().deserialize(Settings.IMP.MAIN.STRINGS.RELOAD));
@@ -136,9 +145,9 @@ public class LimboAuthCommand extends RatelimitedCommand {
 
     public Component getMessageLine() {
       return Component.textOfChildren(
-          Component.text("  /limboauth " + this.command, NamedTextColor.GREEN),
-          Component.text(" - ", NamedTextColor.DARK_GRAY),
-          Component.text(this.description, NamedTextColor.YELLOW)
+          Component.text("  /limboauth " + this.command, COMMAND),
+          Component.text(" \u2013 ", MUTED),
+          Component.text(this.description, TEXT)
       );
     }
 
