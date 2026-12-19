@@ -136,16 +136,16 @@ public class AuthSessionHandler implements LimboSessionHandler {
   private final boolean loginOnlyByMod = Settings.IMP.MAIN.MOD.ENABLED && Settings.IMP.MAIN.MOD.LOGIN_ONLY_BY_MOD;
 
   @Nullable
-  private RegisteredPlayer playerInfo;
+  private volatile RegisteredPlayer playerInfo;
 
   private ScheduledFuture<?> authMainTask;
 
   private LimboPlayer player;
   private int attempts = Settings.IMP.MAIN.LOGIN_ATTEMPTS;
-  private boolean totpState;
+  private volatile boolean totpState;
   private String tempPassword;
   private boolean tokenReceived;
-  private boolean dialogMode;
+  private volatile boolean dialogMode;
   private final CodeChallenge resetChallenge = new CodeChallenge();
   private final CodeChallenge verifyChallenge = new CodeChallenge();
   private volatile boolean resetPending;
@@ -154,7 +154,7 @@ public class AuthSessionHandler implements LimboSessionHandler {
   private volatile long authDeadline = this.joinTime + Settings.IMP.MAIN.AUTH_TIME;
   @Nullable
   private Runnable afterVerify;
-  private boolean completed;
+  private volatile boolean completed;
   @Nullable
   private volatile Component lastError;
 
@@ -867,8 +867,11 @@ public class AuthSessionHandler implements LimboSessionHandler {
       this.authMainTask.cancel(true);
     }
 
+    this.resetChallenge.clear();
+    this.verifyChallenge.clear();
+    this.afterVerify = null;
     this.proxyPlayer.hideBossBar(this.bossBar);
-    this.plugin.removeAuthenticatingPlayer(this.player.getProxyPlayer().getUsername());
+    this.plugin.removeAuthenticatingPlayer(this.proxyPlayer.getUsername());
   }
 
   private void sendMessage(boolean sendTitle) {
