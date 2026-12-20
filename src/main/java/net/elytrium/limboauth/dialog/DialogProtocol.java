@@ -37,7 +37,9 @@ public final class DialogProtocol {
     });
     limbo.registerPacket(PacketDirection.SERVERBOUND, CustomClickActionPacket.class, CustomClickActionPacket::new, new PacketMapping[] {
         new PacketMapping(0x41, ProtocolVersion.MINECRAFT_1_21_6, false),
-        new PacketMapping(0x44, ProtocolVersion.MINECRAFT_26_1, false)
+        new PacketMapping(0x44, ProtocolVersion.MINECRAFT_26_1, false),
+        // Velocity moves the neighbouring serverbound packets (resource pack response) by one in 26.3.
+        new PacketMapping(0x45, ProtocolVersion.MINECRAFT_26_3, false)
     });
   }
 }
