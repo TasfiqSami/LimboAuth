@@ -279,6 +279,11 @@ public class LimboAuth {
       setSerializer(new Serializer(serializer));
     }
 
+    if (Settings.IMP.SERIALIZER != Serializers.MINIMESSAGE && Settings.IMP.MAIN.STRINGS.LOGIN.contains("<")) {
+      LOGGER.warn("config.yml uses the {} serializer, but the messages are written in MiniMessage. "
+          + "Set serializer to MINIMESSAGE, or delete config.yml to regenerate the new defaults.", Settings.IMP.SERIALIZER);
+    }
+
     TaskEvent.reload();
     AuthSessionHandler.reload();
 
